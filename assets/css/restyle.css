@@ -1,12 +1,4 @@
-/* ============================================================
-   PawAdopt UI Restyle — presentation layer for SHELTER + ADOPTER
-   Scoped to body.pa-restyle (applied by includes/header.php).
-   Admin pages are NOT affected (no pa-restyle class there).
-   Loaded AFTER main.css and dark-mode.css; the body.pa-restyle
-   prefix also out-specifies page-level <style> blocks, so this
-   reskin wins everywhere without editing those blocks.
-   No PHP, queries, form names, or session logic is touched here.
-   ============================================================ */
+
 
 /* ---------- Canvas: deep forest green with subtle dot texture ---------- */
 body.pa-restyle {
@@ -633,19 +625,24 @@ body.pa-restyle aside.sidebar {
     z-index: 5000 !important;
     box-shadow: none;
 }
+
+/* Open state whether pa-drawer-open is placed on <body> or on <aside class="sidebar"> */
+body.pa-restyle.pa-drawer-open .sidebar,
+body.pa-restyle.pa-drawer-open aside.sidebar,
 body.pa-restyle .sidebar.pa-drawer-open,
 body.pa-restyle aside.sidebar.pa-drawer-open {
     left: 0 !important;
     box-shadow: 0 0 60px rgba(0, 0, 0, 0.35);
 }
 
-/* Dimmed backdrop behind the open drawer; tap outside to close */
+/* Backdrop sits BEHIND the sidebar (z-index: 5000) so the sidebar never gets dimmed */
 body.pa-restyle.pa-drawer-open::after {
     content: '';
     position: fixed;
     inset: 0;
     background: rgba(15, 23, 42, 0.45);
-    z-index: 4999;
+    z-index: 4950;
+    pointer-events: auto;
 }
 
 /* The one and only sidebar toggle: floating tab on the left edge */
