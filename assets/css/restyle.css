@@ -626,8 +626,8 @@ body.pa-restyle aside.sidebar {
     box-shadow: none;
 }
 
-/* Open state whether pa-drawer-open is placed on <body> or on <aside class="sidebar"> */
-body.pa-restyle.pa-drawer-open .sidebar,
+
+
 body.pa-restyle.pa-drawer-open aside.sidebar,
 body.pa-restyle .sidebar.pa-drawer-open,
 body.pa-restyle aside.sidebar.pa-drawer-open {
@@ -635,15 +635,7 @@ body.pa-restyle aside.sidebar.pa-drawer-open {
     box-shadow: 0 0 60px rgba(0, 0, 0, 0.35);
 }
 
-/* Backdrop sits BEHIND the sidebar (z-index: 5000) so the sidebar never gets dimmed */
-body.pa-restyle.pa-drawer-open::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.45);
-    z-index: 4950;
-    pointer-events: auto;
-}
+
 
 /* The one and only sidebar toggle: floating tab on the left edge */
 body.pa-restyle #sbOpenBtn {
