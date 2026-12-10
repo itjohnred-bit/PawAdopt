@@ -27,12 +27,35 @@ $monthlyRegs = $db->fetchAll(
      GROUP BY DATE_FORMAT(created_at,'%Y-%m') ORDER BY MIN(created_at)"
 );
 
-
 $monthlyAdoptions = $db->fetchAll(
     "SELECT DATE_FORMAT(reviewed_at,'%b') as month, COUNT(*) as count
      FROM adoption_applications WHERE status='Approved' AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
      GROUP BY DATE_FORMAT(reviewed_at,'%Y-%m') ORDER BY MIN(reviewed_at)"
 );
+
+// Defensive: never let a missing column kill the whole Reports page.
+try {
+    $monthlyAdoptions = $db->fetchAll(
+        "SELECT DATE_FORMAT(reviewed_at,'%b') as month, COUNT(*) as count
+         FROM adoption_applications WHERE status='Approved' AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
+         GROUP BY DATE_FORMAT(reviewed_at,'%Y-%m') ORDER BY MIN(reviewed_at)"
+    );
+} catch (Throwable $e) {
+    error_log('PawAdopt reports: ' . $e->getMessage());
+    $monthlyAdoptions = [];
+}
+// Defensive: never let a missing column kill the whole Reports page.
+try {
+    $monthlyAdoptions = $db->fetchAll(
+        "SELECT DATE_FORMAT(reviewed_at,'%b') as month, COUNT(*) as count
+         FROM adoption_applications WHERE status='Approved' AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
+         GROUP BY DATE_FORMAT(reviewed_at,'%Y-%m') ORDER BY MIN(reviewed_at)"
+    );
+} catch (Throwable $e) {
+    error_log('PawAdopt reports: ' . $e->getMessage());
+    $monthlyAdoptions = [];
+}
+
 
 $topSpecies = $db->fetchAll(
     "SELECT species, COUNT(*) as count FROM pets WHERE status!='Removed' GROUP BY species ORDER BY count DESC"

@@ -1,38 +1,78 @@
+/* ============================================================
+   PawAdopt admin layout fix — full replacement
+   Applies to ADMIN pages (body without .pa-restyle).
+   Sidebar: fixed overlay, always visible >1024px,
+   slide-in drawer ≤1024px. Content: flush + centered.
+   ============================================================ */
 
+/* 1. Pin the geometry so no theme variable can desync sidebar and content */
+body:not(.pa-restyle) .admin-wrapper { --sidebar-width: 260px !important; }
 
-/* 1. Content fills the whole row; the sidebar offset is the ONLY inset */
+body:not(.pa-restyle) .sidebar {
+    width: 260px !important;
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    height: 100vh !important;   /* extended full height */
+    overflow-y: auto;           /* its own scroll — Reports reachable */
+    z-index: 1200 !important;
+    background: #ffffff !important;
+}
+
+/* 2. Content sits FLUSH against the sidebar — kills the negative space */
 body:not(.pa-restyle) .main-content,
 body:not(.pa-restyle) .page-wrap,
 body:not(.pa-restyle) .content-area {
-    width: auto !important;          /* was: calc(100% - var(--sidebar-width)) */
-    max-width: none !important;      /* was: 1300px centered (main.css) */
-    margin-left: var(--sidebar-width, 260px) !important;
-    margin-right: 0 !important;      /* was: auto (main.css) — caused the drift */
+    width: auto !important;
+    max-width: none !important;
+    margin-left: 260px !important;
+    margin-right: 0 !important;
     box-sizing: border-box !important;
 }
 
-/* The wrapper must stack vertically so the footer sits BELOW the content,
-   not beside it as a flex item */
-body:not(.pa-restyle) .admin-wrapper {
-    display: block !important;
+/* 3. Center the content blocks inside the remaining row */
+body:not(.pa-restyle) .main-content > .page-header,
+body:not(.pa-restyle) .main-content > .stats-grid,
+body:not(.pa-restyle) .main-content > .grid-2,
+body:not(.pa-restyle) .main-content > .card,
+body:not(.pa-restyle) .main-content > .filter-bar,
+body:not(.pa-restyle) .main-content > .table-wrap {
+    max-width: 1100px;
+    margin-left: auto !important;
+    margin-right: auto !important;
 }
 
-/* Sidebar closed → content takes the full row */
+body:not(.pa-restyle) .admin-wrapper { display: block !important; }
+
+/* 4. Readability: solid white surfaces + dark text, even over bg images */
+body:not(.pa-restyle) .main-content { color: #1f2937; }
+body:not(.pa-restyle) .main-content .card,
+body:not(.pa-restyle) .main-content .stat-card {
+    background: #ffffff !important;
+    color: #1f2937 !important;
+}
+body:not(.pa-restyle) .main-content .page-title,
+body:not(.pa-restyle) .main-content .card-title { color: #134e43 !important; }
+body:not(.pa-restyle) .main-content .stat-label,
+body:not(.pa-restyle) .main-content th,
+body:not(.pa-restyle) .main-content td { color: #374151; }
+body:not(.pa-restyle) .sidebar .nav-item { color: #374151; }
+body:not(.pa-restyle) .sidebar .nav-item:hover { background: #f1f5f4; color: #0d6d5d; }
+body:not(.pa-restyle) .sidebar .nav-item.active { color: #0d6d5d; }
+
+/* 5. Footer follows the content row */
+body:not(.pa-restyle) .app-footer {
+    margin-left: 260px !important;
+    box-sizing: border-box;
+}
 body.sidebar-closed:not(.pa-restyle) .main-content,
 body.sidebar-closed:not(.pa-restyle) .page-wrap,
 body.sidebar-closed:not(.pa-restyle) main,
-body.sidebar-closed:not(.pa-restyle) .content-area {
-    margin-left: 0 !important;
-}
-
-/* 2. Footer spans the same row as the content */
-body:not(.pa-restyle) .app-footer {
-    margin-left: var(--sidebar-width, 260px) !important;
-    box-sizing: border-box;
-}
+body.sidebar-closed:not(.pa-restyle) .content-area { margin-left: 0 !important; }
 body.sidebar-closed:not(.pa-restyle) .app-footer { margin-left: 0 !important; }
 
-/* 3. Anything flexible must be allowed to shrink */
+/* 6. Cards/tables must shrink, never stretch the page */
 .main-content .card,
 .main-content .stat-card,
 .main-content .pet-card,
@@ -40,7 +80,7 @@ body.sidebar-closed:not(.pa-restyle) .app-footer { margin-left: 0 !important; }
 .main-content .filter-bar,
 .main-content .page-header {
     min-width: 0 !important;
-    max-width: 100% !important;
+    max-width: 100%;
     box-sizing: border-box !important;
 }
 .main-content .page-title,
@@ -50,13 +90,20 @@ body.sidebar-closed:not(.pa-restyle) .app-footer { margin-left: 0 !important; }
     white-space: normal !important;
     overflow-wrap: break-word;
 }
-
-/* 4. Wide tables scroll inside their card instead of stretching the page */
 .table-wrap { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
 
-/* 5. Narrow viewports (split view / mobile): sidebar becomes an overlay,
-      content takes the full width */
-@media (max-width: 900px) {
+/* 7. Desktop (>1024px): sidebar is ALWAYS visible, whatever the stored toggle says */
+@media (min-width: 1025px) {
+    body:not(.pa-restyle) .sidebar {
+        transform: none !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+    }
+    #sbOpenBtn { display: none !important; }
+}
+
+/* 8. Split view / phone (≤1024px): sidebar becomes an OVERLAY drawer */
+@media (max-width: 1024px) {
     body:not(.pa-restyle) .main-content,
     body:not(.pa-restyle) .page-wrap,
     body:not(.pa-restyle) .content-area {
@@ -66,14 +113,25 @@ body.sidebar-closed:not(.pa-restyle) .app-footer { margin-left: 0 !important; }
     }
     body:not(.pa-restyle) .app-footer { margin-left: 0 !important; }
     body:not(.pa-restyle) .sidebar {
-        transform: translateX(-100%);
+        width: 280px !important;
+        transform: translateX(-105%) !important;
         opacity: 0;
         pointer-events: none;
         box-shadow: 0 0 60px rgba(0, 0, 0, 0.35);
+        z-index: 5000 !important;   /* overlays the content */
     }
-    body:not(.pa-restyle) .sidebar.pa-drawer-open {
-        transform: translateX(0);
+    body:not(.pa-restyle) .sidebar.pa-drawer-open,
+    body:not(.pa-restyle) .sidebar:not(.collapsed) {
+        transform: translateX(0) !important;
         opacity: 1;
         pointer-events: auto;
+    }
+    /* dim backdrop while the drawer is open */
+    body:not(.pa-restyle).pa-drawer-open::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        z-index: 4900;
     }
 }
