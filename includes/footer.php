@@ -162,7 +162,9 @@ aside.sidebar::before {
 
     var openBtn = document.getElementById('sbOpenBtn');
     var KEY = 'pawadopt_sidebar_closed';
-    var isDrawer = document.body.classList.contains('pa-restyle');
+    var isDrawer = document.body.classList.contains('pa-restyle') ||
+                   window.matchMedia('(max-width: 900px)').matches;
+
 
     function applyState(closed) {
         sidebar.classList.toggle('collapsed', closed);

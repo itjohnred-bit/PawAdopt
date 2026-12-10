@@ -1,94 +1,79 @@
-/* ============================================================
-   PawAdopt — LAYOUT FIX (all roles, incl. admin)
-   Loaded AFTER main.css / dark-mode.css / restyle.css.
 
-   1. Restores native page scrolling. main.css pinned
-      `body{height:100vh;overflow:hidden}` and made .main-content an
-      inner scrollbox; combined with the fixed 70px header that hid the
-      first rows of content and stopped the wheel/touch scroll — which is
-      also why the "scroll to the bottom" privacy gate never unlocked.
-   2. Puts the sidebar toggle (☰) on the LEFT of the top bar.
-   3. Keeps the header full width so it never looks cropped.
-   Presentation only: no PHP, queries or session logic.
-   ============================================================ */
 
-html,
-body {
-    height: auto !important;
-    min-height: 100% !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
+/* 1. Content fills the whole row; the sidebar offset is the ONLY inset */
+body:not(.pa-restyle) .main-content,
+body:not(.pa-restyle) .page-wrap,
+body:not(.pa-restyle) .content-area {
+    width: auto !important;          /* was: calc(100% - var(--sidebar-width)) */
+    max-width: none !important;      /* was: 1300px centered (main.css) */
+    margin-left: var(--sidebar-width, 260px) !important;
+    margin-right: 0 !important;      /* was: auto (main.css) — caused the drift */
+    box-sizing: border-box !important;
 }
 
-body {
+/* The wrapper must stack vertically so the footer sits BELOW the content,
+   not beside it as a flex item */
+body:not(.pa-restyle) .admin-wrapper {
     display: block !important;
-    -webkit-overflow-scrolling: touch;
 }
 
-/* The wrapper must not be a fixed-height scroll trap */
-.admin-wrapper {
-    display: flex !important;
-    height: auto !important;
-    min-height: 100vh !important;
-    max-height: none !important;
-    overflow: visible !important;
+/* Sidebar closed → content takes the full row */
+body.sidebar-closed:not(.pa-restyle) .main-content,
+body.sidebar-closed:not(.pa-restyle) .page-wrap,
+body.sidebar-closed:not(.pa-restyle) main,
+body.sidebar-closed:not(.pa-restyle) .content-area {
+    margin-left: 0 !important;
 }
 
-/* Content flows in the document; the page scrolls, not a nested box */
-.main-content {
-    height: auto !important;
-    max-height: none !important;
-    min-height: calc(100vh - 70px) !important;
-    overflow: visible !important;
+/* 2. Footer spans the same row as the content */
+body:not(.pa-restyle) .app-footer {
+    margin-left: var(--sidebar-width, 260px) !important;
     box-sizing: border-box;
 }
+body.sidebar-closed:not(.pa-restyle) .app-footer { margin-left: 0 !important; }
 
-/* ---- Top bar: full width, toggle on the left ---- */
-.top-header {
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
-    justify-content: flex-start !important;
-    gap: 14px !important;
-    padding: 0 18px !important;
-    box-sizing: border-box;
+/* 3. Anything flexible must be allowed to shrink */
+.main-content .card,
+.main-content .stat-card,
+.main-content .pet-card,
+.main-content .admin-list-item,
+.main-content .filter-bar,
+.main-content .page-header {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+.main-content .page-title,
+.main-content .page-header h1,
+.main-content .card h3,
+.main-content .card h4 {
+    white-space: normal !important;
+    overflow-wrap: break-word;
 }
 
-.top-header .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    width: 100%;
-}
+/* 4. Wide tables scroll inside their card instead of stretching the page */
+.table-wrap { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
 
-/* ☰ sits first, everything else is pushed to the right */
-.top-header .pa-hamburger {
-    margin-right: auto !important;
-    order: -1;
-    flex: 0 0 auto;
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border: none;
-    border-radius: 12px;
-    background: #165B4C;
-    color: #fff;
-    font-size: 17px;
-    cursor: pointer;
-    line-height: 1;
-}
-
-.top-header .pa-hamburger:hover { background: #134E43; }
-.top-header .pa-hamburger i { pointer-events: none; }
-
-/* ---- Footer must never be clipped by the old fixed heights ---- */
-.app-footer { position: static !important; margin-top: 40px; }
-
-/* ---- Long/tall modals scroll instead of overflowing the viewport ---- */
-.modal-dialog,
-.dash-modal-card {
-    max-height: calc(100vh - 40px);
-    overflow-y: auto;
+/* 5. Narrow viewports (split view / mobile): sidebar becomes an overlay,
+      content takes the full width */
+@media (max-width: 900px) {
+    body:not(.pa-restyle) .main-content,
+    body:not(.pa-restyle) .page-wrap,
+    body:not(.pa-restyle) .content-area {
+        margin-left: 0 !important;
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+    }
+    body:not(.pa-restyle) .app-footer { margin-left: 0 !important; }
+    body:not(.pa-restyle) .sidebar {
+        transform: translateX(-100%);
+        opacity: 0;
+        pointer-events: none;
+        box-shadow: 0 0 60px rgba(0, 0, 0, 0.35);
+    }
+    body:not(.pa-restyle) .sidebar.pa-drawer-open {
+        transform: translateX(0);
+        opacity: 1;
+        pointer-events: auto;
+    }
 }

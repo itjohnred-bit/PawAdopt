@@ -24,13 +24,14 @@ $stats = [
 $monthlyRegs = $db->fetchAll(
     "SELECT DATE_FORMAT(created_at,'%b') as month, COUNT(*) as count
      FROM users WHERE created_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
-     GROUP BY YEAR(created_at), MONTH(created_at) ORDER BY MIN(created_at)"
+     GROUP BY DATE_FORMAT(created_at,'%Y-%m') ORDER BY MIN(created_at)"
 );
+
 
 $monthlyAdoptions = $db->fetchAll(
     "SELECT DATE_FORMAT(reviewed_at,'%b') as month, COUNT(*) as count
      FROM adoption_applications WHERE status='Approved' AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
-     GROUP BY YEAR(reviewed_at), MONTH(reviewed_at) ORDER BY MIN(reviewed_at)"
+     GROUP BY DATE_FORMAT(reviewed_at,'%Y-%m') ORDER BY MIN(reviewed_at)"
 );
 
 $topSpecies = $db->fetchAll(
