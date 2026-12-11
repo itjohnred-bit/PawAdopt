@@ -65,6 +65,9 @@ include __DIR__ . '/../includes/header.php';
 .cm-post { background: #fff; border: 1px solid #e6efeb; border-radius: 16px; padding: 18px 20px; margin-bottom: 14px; box-shadow: 0 6px 18px rgba(15,118,110,.05); }
 .cm-post.pinned { border-color: #f59e0b; box-shadow: 0 6px 18px rgba(245,158,11,.16); }
 .cm-post-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.cm-author-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid #d8ebe5; background: #e8f4f0; }
+.cm-author-avatar-fallback { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #165B4C; color: #fff; font-weight: 900; flex: 0 0 auto; }
+.cm-post-photo { display: block; width: 100%; max-height: 520px; object-fit: cover; border-radius: 14px; margin: 12px 0 4px; background: #eef4f2; }
 .cm-chip { display: inline-flex; align-items: center; gap: 6px; font-size: .68rem; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; }
 .cm-chip.EXPERIENCE { background: #ecfdf5; color: #047857; }
 .cm-chip.INQUIRY { background: #eff6ff; color: #1d4ed8; }
@@ -83,6 +86,7 @@ include __DIR__ . '/../includes/header.php';
 .cm-comments.open { display: block; }
 .cm-comment { padding: 10px 0; border-top: 1px solid #f1f5f4; font-size: .88rem; color: #374151; }
 .cm-comment .who { font-weight: 900; color: #134e4a; font-size: .8rem; }
+.cm-comment-avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 7px; }
 .cm-empty { text-align: center; color: #6b7280; padding: 40px 20px; }
 .cm-reports { border-left: 4px solid #f59e0b; }
 @media (max-width: 720px) { .cm-row { grid-template-columns: 1fr; } }
@@ -146,6 +150,12 @@ include __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
                 </p>
             </div>
+            <div class="cm-field">
+                <label for="cmPhoto">Photo <span style="font-weight:600;text-transform:none;letter-spacing:0;">(optional)</span></label>
+                <input id="cmPhoto" name="photo" type="file" accept="image/jpeg,image/png,image/webp">
+                <img id="cmPhotoPreview" alt="Selected photo preview" style="display:none;width:100%;max-height:340px;object-fit:cover;border-radius:14px;margin-top:10px;">
+                <p class="cm-hint">JPG, PNG or WebP · maximum 5 MB</p>
+            </div>
             <div style="display:flex;justify-content:flex-end;">
                 <button class="cm-btn" type="submit" id="cmSubmit">Publish post</button>
             </div>
@@ -178,6 +188,11 @@ include __DIR__ . '/../includes/header.php';
         $type = strtoupper($p['post_type']); ?>
         <article class="cm-post <?= (int) $p['is_pinned'] === 1 ? 'pinned' : '' ?>" id="post-<?= (int) $p['post_id'] ?>">
             <div class="cm-post-head">
+                <?php if (!empty($p['avatar_url'])): ?>
+                    <img class="cm-author-avatar" src="<?= APP_URL . '/' . ltrim($p['avatar_url'], '/') ?>" alt="<?= htmlspecialchars($p['username'], ENT_QUOTES, 'UTF-8') ?>">
+                <?php else: ?>
+                    <span class="cm-author-avatar-fallback"><?= strtoupper(mb_substr($p['username'], 0, 1)) ?></span>
+                <?php endif; ?>
                 <span class="cm-chip <?= $type ?>"><i class="fas <?= pa_community_type_icon($type) ?>"></i> <?= htmlspecialchars(pa_community_type_label($type), ENT_QUOTES, 'UTF-8') ?></span>
                 <?php if ((int) $p['is_pinned'] === 1): ?><span class="cm-chip ANNOUNCEMENT">📌 Pinned</span><?php endif; ?>
                 <span class="cm-author"><?= htmlspecialchars($p['username'], ENT_QUOTES, 'UTF-8') ?>
@@ -186,6 +201,9 @@ include __DIR__ . '/../includes/header.php';
             </div>
             <h3 class="cm-title"><?= htmlspecialchars($p['title'], ENT_QUOTES, 'UTF-8') ?></h3>
             <div class="cm-body"><?= pa_community_render_text($p['body']) ?></div>
+            <?php if (!empty($p['photo_url'])): ?>
+                <img class="cm-post-photo" src="<?= APP_URL . '/' . ltrim($p['photo_url'], '/') ?>" alt="Photo shared by <?= htmlspecialchars($p['username'], ENT_QUOTES, 'UTF-8') ?>">
+            <?php endif; ?>
             <div class="cm-actions">
                 <button class="cm-link-btn" data-toggle-comments="<?= (int) $p['post_id'] ?>">💬 <?= (int) $p['comment_count'] ?> comments</button>
                 <button class="cm-link-btn" data-comment="<?= (int) $p['post_id'] ?>">Add comment</button>
@@ -238,11 +256,15 @@ include __DIR__ . '/../includes/header.php';
             if (body.length < 10) { msg(msgEl, 'Message needs at least 10 characters.', false); return; }
             submit.disabled = true;
             submit.textContent = 'Publishing…';
-            post('create_post', {
+            var photoInput = document.getElementById('cmPhoto');
+            var photoFile = photoInput && photoInput.files && photoInput.files[0] ? photoInput.files[0] : null;
+            var postData = {
                 post_type: document.getElementById('cmType').value,
                 title: title,
                 body: body
-            }).then(function (r) {
+            };
+            if (photoFile) postData.photo = photoFile;
+            post('create_post', postData).then(function (r) {
                 if (r.success) {
                     msg(msgEl, r.message || 'Posted.', true);
                     setTimeout(function () { location.reload(); }, 700);
@@ -269,7 +291,10 @@ include __DIR__ . '/../includes/header.php';
                 var html = '';
                 var comments = (r.data && r.data.comments) ? r.data.comments : [];
                 comments.forEach(function (c) {
-                    html += '<div class="cm-comment"><span class="who">' + esc(c.author) + ' · ' + esc(c.role.toLowerCase()) + '</span>' +
+                    var avatar = c.avatar_url
+                        ? '<img class="cm-comment-avatar" src="<?= APP_URL ?>/' + esc(String(c.avatar_url).replace(/^\/+/, '')) + '" alt="">'
+                        : '<span class="cm-author-avatar-fallback" style="width:30px;height:30px;font-size:.72rem;vertical-align:middle;margin-right:7px">' + esc((c.author || 'U').charAt(0).toUpperCase()) + '</span>';
+                    html += '<div class="cm-comment"><span class="who">' + avatar + esc(c.author) + ' · ' + esc(c.role.toLowerCase()) + '</span>' +
                             '<div>' + c.html + '</div></div>';
                 });
                 if (!html) { html = '<p class="cm-hint">No comments yet.</p>'; }
@@ -354,6 +379,28 @@ include __DIR__ . '/../includes/header.php';
             });
         }
     });
+
+    /* ---- photo preview ---- */
+    var photoInput = document.getElementById('cmPhoto');
+    var photoPreview = document.getElementById('cmPhotoPreview');
+    if (photoInput && photoPreview) {
+        photoInput.addEventListener('change', function () {
+            var file = photoInput.files && photoInput.files[0];
+            if (!file) {
+                photoPreview.style.display = 'none';
+                photoPreview.removeAttribute('src');
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                msg(document.getElementById('cmMsg'), 'Photo must be no larger than 5 MB.', false);
+                photoInput.value = '';
+                photoPreview.style.display = 'none';
+                return;
+            }
+            photoPreview.src = URL.createObjectURL(file);
+            photoPreview.style.display = 'block';
+        });
+    }
 })();
 </script>
 

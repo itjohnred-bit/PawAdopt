@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS `community_posts` (
   `post_type`     ENUM('EXPERIENCE','INQUIRY','ANNOUNCEMENT','SYSTEM') NOT NULL DEFAULT 'INQUIRY',
   `title`         VARCHAR(160) NOT NULL,
   `body`          TEXT         NOT NULL,
+  `photo_url`     VARCHAR(255) DEFAULT NULL,
   `mention_all`   TINYINT(1)   NOT NULL DEFAULT 0,
   `is_pinned`     TINYINT(1)   NOT NULL DEFAULT 0,
   `is_hidden`     TINYINT(1)   NOT NULL DEFAULT 0,

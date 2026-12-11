@@ -62,6 +62,8 @@ try {
                     'title'         => $p['title'],
                     'body'          => $p['body'],
                     'html'          => pa_community_render_text($p['body']),
+                    'photo_url'     => $p['photo_url'] ?? null,
+                    'avatar_url'    => $p['avatar_url'] ?? null,
                     'author'        => $p['username'],
                     'role'          => $p['role'],
                     'comment_count' => (int) $p['comment_count'],
@@ -83,6 +85,7 @@ try {
                     'html'       => pa_community_render_text($c['body']),
                     'author'     => $c['username'],
                     'role'       => $c['role'],
+                    'avatar_url' => $c['avatar_url'] ?? null,
                     'created_at' => $c['created_at'],
                     'is_mine'    => (int) $c['user_id'] === (int) $user['user_id'],
                 ];
@@ -92,12 +95,31 @@ try {
         case 'create_post':
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') { jsonError('POST only.', 405); }
             if (!pa_csrf_ok()) { jsonError('Invalid CSRF token.', 403); }
+            $photoUrl = '';
+            if (!empty($_FILES['photo']['name'])) {
+                $file = $_FILES['photo'];
+                $allowed = ['image/jpeg', 'image/png', 'image/webp'];
+                $imageInfo = @getimagesize($file['tmp_name'] ?? '');
+                if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
+                    || !in_array($file['type'] ?? '', $allowed, true)
+                    || !in_array($imageInfo['mime'] ?? '', $allowed, true)
+                    || ($file['size'] ?? 0) > 5 * 1024 * 1024) {
+                    jsonError('Photo must be JPG, PNG or WebP and no larger than 5 MB.', 400);
+                }
+                $uploaded = uploadImage($file, 'community');
+                if (!$uploaded) {
+                    jsonError('Could not upload the photo. Please try again.', 400);
+                }
+                $photoUrl = $uploaded;
+            }
+
             [$ok, $msg] = pa_community_create_post(
                 $db,
                 $user,
                 (string) ($_POST['post_type'] ?? 'INQUIRY'),
                 (string) ($_POST['title'] ?? ''),
-                (string) ($_POST['body'] ?? '')
+                (string) ($_POST['body'] ?? ''),
+                $photoUrl
             );
             $ok ? jsonSuccess([], $msg) : jsonError($msg);
 

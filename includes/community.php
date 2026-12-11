@@ -115,6 +115,7 @@ function pa_community_recent_post_count(Database $db, int $userId): int
  */
 function pa_community_posts(Database $db, string $filter = 'all', int $limit = 30, int $offset = 0): array
 {
+    pa_community_ensure_photo_column($db);
     $limit  = max(1, min(60, $limit));
     $offset = max(0, $offset);
 
@@ -125,11 +126,18 @@ function pa_community_posts(Database $db, string $filter = 'all', int $limit = 3
         $params[] = $filter;
     }
 
-    $sql = 'SELECT p.post_id, p.post_type, p.title, p.body, p.mention_all, p.is_pinned,
+    $sql = 'SELECT p.post_id, p.post_type, p.title, p.body, p.photo_url, p.mention_all, p.is_pinned,
                    p.comment_count, p.created_at, p.updated_at, p.user_id,
-                   u.username, u.role
+                   u.username, u.role,
+                   CASE
+                       WHEN UPPER(u.role) = "ADOPTER" THEN ap.avatar_url
+                       WHEN UPPER(u.role) IN ("SHELTER","VETERINARY") THEN sp.logo_url
+                       ELSE NULL
+                   END AS avatar_url
             FROM community_posts p
             JOIN users u ON u.user_id = p.user_id
+            LEFT JOIN adopter_profiles ap ON ap.adopter_id = u.user_id
+            LEFT JOIN shelter_profiles sp ON sp.shelter_id = u.user_id
             WHERE ' . implode(' AND ', $where) . '
             ORDER BY p.is_pinned DESC, p.created_at DESC
             LIMIT ' . $limit . ' OFFSET ' . $offset;
@@ -142,9 +150,16 @@ function pa_community_comments(Database $db, int $postId, int $limit = 100): arr
 {
     return $db->fetchAll(
         'SELECT c.comment_id, c.post_id, c.body, c.created_at, c.user_id,
-                u.username, u.role
+                u.username, u.role,
+                CASE
+                    WHEN UPPER(u.role) = "ADOPTER" THEN ap.avatar_url
+                    WHEN UPPER(u.role) IN ("SHELTER","VETERINARY") THEN sp.logo_url
+                    ELSE NULL
+                END AS avatar_url
          FROM community_comments c
          JOIN users u ON u.user_id = c.user_id
+         LEFT JOIN adopter_profiles ap ON ap.adopter_id = u.user_id
+         LEFT JOIN shelter_profiles sp ON sp.shelter_id = u.user_id
          WHERE c.post_id = ? AND c.is_hidden = 0
          ORDER BY c.created_at ASC
          LIMIT ' . max(1, min(200, $limit)),
@@ -153,7 +168,7 @@ function pa_community_comments(Database $db, int $postId, int $limit = 100): arr
 }
 
 /** Create a post. Returns [ok, message]. */
-function pa_community_create_post(Database $db, array $user, string $type, string $title, string $body): array
+function pa_community_create_post(Database $db, array $user, string $type, string $title, string $body, string $photoUrl = ''): array
 {
     $role = strtoupper((string) ($user['role'] ?? ''));
     $type = strtoupper(trim($type));
@@ -170,6 +185,8 @@ function pa_community_create_post(Database $db, array $user, string $type, strin
         return [false, 'Post body needs at least 10 characters.'];
     }
 
+    pa_community_ensure_photo_column($db);
+
     $wantsAll = pa_community_has_all_mention($title . ' ' . $body);
     if ($wantsAll && !pa_community_can_announce($role)) {
         return [false, 'Only shelters, veterinary accounts and admins can mention @all.'];
@@ -180,9 +197,9 @@ function pa_community_create_post(Database $db, array $user, string $type, strin
     }
 
     $db->execute(
-        'INSERT INTO community_posts (user_id, post_type, title, body, mention_all, is_pinned, is_hidden, comment_count)
-         VALUES (?, ?, ?, ?, ?, 0, 0, 0)',
-        [(int) $user['user_id'], $type, $title, $body, $wantsAll ? 1 : 0]
+        'INSERT INTO community_posts (user_id, post_type, title, body, mention_all, is_pinned, is_hidden, comment_count, photo_url)
+         VALUES (?, ?, ?, ?, ?, 0, 0, 0, ?)',
+        [(int) $user['user_id'], $type, $title, $body, $wantsAll ? 1 : 0, $photoUrl]
     );
     $row   = $db->fetch('SELECT post_id FROM community_posts WHERE user_id = ? ORDER BY post_id DESC LIMIT 1', [(int) $user['user_id']]);
     $newId = (int) ($row['post_id'] ?? 0);
@@ -372,4 +389,23 @@ function pa_community_render_text(string $text): string
     // Highlight @all mentions (already escaped at this point).
     $safe = preg_replace('/@all\b/i', '<span class="pa-mention-all">@all</span>', $safe) ?? $safe;
     return nl2br($safe);
+}
+
+/** Ensure optional community photo support exists. */
+function pa_community_ensure_photo_column(Database $db): void
+{
+    static $ensured = false;
+    if ($ensured) return;
+    try {
+        $row = $db->fetch(
+            "SELECT 1 AS ok FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'community_posts' AND COLUMN_NAME = 'photo_url'"
+        );
+        if (!$row) {
+            $db->execute('ALTER TABLE community_posts ADD COLUMN photo_url VARCHAR(255) DEFAULT NULL AFTER body');
+        }
+        $ensured = true;
+    } catch (Throwable $e) {
+        error_log('PawAdopt community photo migration: ' . $e->getMessage());
+    }
 }
