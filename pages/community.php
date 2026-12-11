@@ -267,7 +267,8 @@ include __DIR__ . '/../includes/header.php';
             .then(function (r) {
                 if (!r.success) { box.innerHTML = '<p class="cm-hint">Could not load comments.</p>'; return; }
                 var html = '';
-                (r.comments || []).forEach(function (c) {
+                var comments = (r.data && r.data.comments) ? r.data.comments : [];
+                comments.forEach(function (c) {
                     html += '<div class="cm-comment"><span class="who">' + esc(c.author) + ' · ' + esc(c.role.toLowerCase()) + '</span>' +
                             '<div>' + c.html + '</div></div>';
                 });

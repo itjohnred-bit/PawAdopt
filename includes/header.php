@@ -220,7 +220,7 @@ if ($role === 'ADOPTER') {
             align-items: center; justify-content: center; font-size: 12px;
         }
     </style>
-    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/restyle.css?v=4">
+    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/restyle.css?v=5">
 </head>
 <body class="<?= ($role === 'SHELTER' || $role === 'ADOPTER') ? 'pa-restyle theme-' . $paVariant . ' pa-page-' . $paPageKey : '' ?> pa-user-theme<?= !empty($paUiSettings['bg_image_url']) ? ' has-bg-image' : '' ?><?= !empty($paUiSettings['bg_blur']) ? ' blur-on' : '' ?><?= !empty($paUiSettings['large_text']) ? ' large-text' : '' ?><?= $paUiDarkHeader ? ' dark-header' : '' ?>" data-header-texture="<?= htmlspecialchars((string) $paUiSettings['header_texture'], ENT_QUOTES, 'UTF-8') ?>" data-sidebar-texture="<?= htmlspecialchars((string) $paUiSettings['sidebar_texture'], ENT_QUOTES, 'UTF-8') ?>">
 <style id="paUserTheme">:root{<?= $paUiCss ?>}</style>
