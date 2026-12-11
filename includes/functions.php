@@ -1,11 +1,79 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 
+// ─── Shared HTTP hardening ─────────────────────────────────────────
+function pa_security_headers(): void {
+    if (headers_sent()) return;
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+}
+
+function pa_same_origin(): bool {
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    $referer = $_SERVER['HTTP_REFERER'] ?? '';
+    $host = $_SERVER['HTTP_HOST'] ?? '';
+    foreach ([$origin, $referer] as $url) {
+        if ($url === '') continue;
+        $parts = parse_url($url);
+        if (isset($parts['host']) && strcasecmp($parts['host'], $host) === 0) return true;
+    }
+    return false;
+}
+
+function pa_require_csrf(): void {
+    if (!in_array(strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['POST', 'PUT', 'PATCH', 'DELETE'], true)) return;
+    if (!pa_same_origin() && !empty($_SERVER['HTTP_ORIGIN'])) {
+        jsonError('Cross-origin request denied.', 403);
+    }
+    $token = (string) ($_POST['csrf_token'] ?? $_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if (!verifyCsrfToken($token) && !hash_equals((string) ($_SESSION['csrf'] ?? ''), $token)) {
+        jsonError('Invalid CSRF token. Refresh the page and try again.', 403);
+    }
+}
+
+function pa_login_throttle(string $key, int $limit = 5, int $windowSeconds = 900): bool {
+    $now = time();
+    $_SESSION['pa_login_attempts'] ??= [];
+    $bucket = $_SESSION['pa_login_attempts'][$key] ?? [];
+    $bucket = array_values(array_filter($bucket, static fn($time) => $now - (int) $time < $windowSeconds));
+    if (count($bucket) >= $limit) {
+        $_SESSION['pa_login_attempts'][$key] = $bucket;
+        return false;
+    }
+    $bucket[] = $now;
+    $_SESSION['pa_login_attempts'][$key] = $bucket;
+    return true;
+}
+
+function pa_login_throttle_clear(string $key): void {
+    unset($_SESSION['pa_login_attempts'][$key]);
+}
+
 // ─── Session & Auth ─────────────────────────────────────────────────
 function startSession(): void {
-    if (session_status() === PHP_SESSION_NONE) {
+    pa_security_headers();
+    if (session_status() !== PHP_SESSION_NONE) return;
+
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.cookie_httponly', '1');
+    ini_set('session.cookie_samesite', 'Lax');
+    $secure = ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'));
+    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax']);
+    session_start();
+
+    $now = time();
+    if (isset($_SESSION['pa_idle_at']) && ($now - (int) $_SESSION['pa_idle_at']) > 1800) {
+        $_SESSION = [];
+        session_destroy();
         session_start();
     }
+    $_SESSION['pa_idle_at'] = $now;
 }
 
 function isLoggedIn(): bool {
@@ -92,20 +160,27 @@ function jsonError(string $message, int $code = 400): void {
 
 // ─── File Upload ────────────────────────────────────────────────────
 function uploadImage(array $file, string $subdir = 'pets'): ?string {
-    $allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!in_array($file['type'], $allowed)) return null;
-    if ($file['size'] > MAX_FILE_SIZE) return null;
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) return null;
+    if (($file['size'] ?? 0) > MAX_FILE_SIZE) return null;
 
-    $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
-    $filename = uniqid('img_', true) . '.' . strtolower($ext);
+    $tmp = (string) ($file['tmp_name'] ?? '');
+    if ($tmp === '' || !is_uploaded_file($tmp)) return null;
+
+    $info = @getimagesize($tmp);
+    $mime = is_array($info) ? ($info['mime'] ?? '') : '';
+    $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
+    if (!isset($allowed[$mime])) return null;
+    if (($info[0] ?? 0) > 6000 || ($info[1] ?? 0) > 6000) return null;
+
+    $subdir = preg_replace('/[^a-zA-Z0-9_-]/', '', $subdir) ?: 'pets';
+    $filename = bin2hex(random_bytes(16)) . '.' . $allowed[$mime];
     $dir = UPLOAD_PATH . $subdir . '/';
-    if (!is_dir($dir)) mkdir($dir, 0775, true);
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) return null;
     $path = $dir . $filename;
 
-    if (move_uploaded_file($file['tmp_name'], $path)) {
-        return 'uploads/' . $subdir . '/' . $filename;
-    }
-    return null;
+    if (!move_uploaded_file($tmp, $path)) return null;
+    @chmod($path, 0644);
+    return 'uploads/' . $subdir . '/' . $filename;
 }
 
 // ─── Notifications ──────────────────────────────────────────────────
@@ -202,8 +277,7 @@ function getFlash(): ?array {
     }
     return null;
 }
-?>
-<?php
+
 /* ─── Paste at bottom of: includes/functions.php ─── */
 
 function pa_validate_email(string $email, ?string &$err = null): bool {

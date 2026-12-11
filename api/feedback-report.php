@@ -129,6 +129,7 @@ $action = $_POST['action'] ?? $_GET['action'] ?? '';
 try {
     switch ($action) {
         case 'submit_feedback':
+            pa_require_csrf();
             $user = pa_require_user($user);
             if (strtoupper((string) ($user['role'] ?? '')) !== 'ADOPTER') {
                 pa_json(false, 'Only adopters can submit feedback.', [], 403);
@@ -162,6 +163,7 @@ try {
                 : 'Feedback saved successfully.');
 
         case 'submit_report':
+            pa_require_csrf();
             $user = pa_require_user($user);
             $category = pa_clean((string) ($_POST['category'] ?? ''), 60);
             $subject = pa_clean((string) ($_POST['subject'] ?? ''), 150);

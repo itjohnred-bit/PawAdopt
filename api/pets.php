@@ -11,21 +11,35 @@ $user   = getCurrentUser();
 
 
 function handleCertificateUpload($file) {
-    if (!$file || $file['error'] === UPLOAD_ERR_NO_FILE) return null;
-    
-  
-    $basePath = dirname(__DIR__); 
-    
-    $uploadDir = $basePath . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'certificates' . DIRECTORY_SEPARATOR;
-
-    if (!is_dir($uploadDir)) {
-        mkdir($uploadDir, 0777, true);
+    if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return null;
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        return ['error' => 'Certificate upload failed.'];
+    }
+    if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
+        return ['error' => 'Certificate must be 5 MB or smaller.'];
     }
 
-    $newName = 'cert_' . bin2hex(random_bytes(8)) . '.pdf';
-    $destPath = $uploadDir . $newName;
+    $tmp = (string) ($file['tmp_name'] ?? '');
+    if ($tmp === '' || !is_uploaded_file($tmp)) {
+        return ['error' => 'Invalid certificate upload.'];
+    }
 
-    if (move_uploaded_file($file['tmp_name'], $destPath)) {
+    $handle = @fopen($tmp, 'rb');
+    $header = $handle ? fread($handle, 5) : '';
+    if ($handle) fclose($handle);
+    if ($header !== '%PDF-') {
+        return ['error' => 'Only valid PDF certificates are allowed.'];
+    }
+
+    $uploadDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'certificates' . DIRECTORY_SEPARATOR;
+    if (!is_dir($uploadDir) && !@mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
+        return ['error' => 'Certificate folder is not writable.'];
+    }
+
+    $newName = 'cert_' . bin2hex(random_bytes(16)) . '.pdf';
+    $destPath = $uploadDir . $newName;
+    if (move_uploaded_file($tmp, $destPath)) {
+        @chmod($destPath, 0644);
         return ['url' => 'uploads/certificates/' . $newName];
     }
 

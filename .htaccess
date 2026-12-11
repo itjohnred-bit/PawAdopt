@@ -1,6 +1,19 @@
 Options -Indexes
 ServerSignature Off
 
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(?:\.env(?:\..*)?|config|docker|sql|fpdf|pages/fpdf)(?:/|$) - [F,L]
+</IfModule>
+
 # Protect config directory
 <FilesMatch "^database\.php$">
     Order Deny,Allow

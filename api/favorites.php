@@ -8,6 +8,8 @@ $db     = Database::getInstance();
 $action = $_GET['action'] ?? $_POST['action'] ?? 'toggle';
 $user   = getCurrentUser();
 
+pa_require_csrf();
+
 switch ($action) {
 
      case 'toggle':

@@ -2,9 +2,14 @@
 
 
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$host = $_SERVER['HTTP_HOST'] ?? '';
+if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== $host) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Cross-origin request denied.']);
+    exit;
+}
 
 // Handle CORS preflight
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {

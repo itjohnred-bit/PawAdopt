@@ -1,12 +1,22 @@
-
-
 (function () {
     'use strict';
 
     window.BASE_URL = window.location.origin;
 
+    const metaToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    if (metaToken && window.fetch) {
+        const originalFetch = window.fetch.bind(window);
+        window.fetch = function (input, init = {}) {
+            init = { ...init, credentials: init.credentials || 'same-origin' };
+            init.headers = new Headers(init.headers || {});
+            if (!init.headers.has('X-CSRF-Token')) init.headers.set('X-CSRF-Token', metaToken);
+            return originalFetch(input, init);
+        };
+    }
+
     async function apiRequest(url, method = 'GET', data = null) {
         const opts = { method, credentials: 'same-origin', headers: {} };
+        if (metaToken) opts.headers['X-CSRF-Token'] = metaToken;
         if (data) {
             if (data instanceof FormData) opts.body = data;
             else if (data instanceof URLSearchParams) {

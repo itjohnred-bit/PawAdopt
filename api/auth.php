@@ -455,6 +455,12 @@ switch ($action) {
 
         $db = Database::getInstance();
 
+        $throttleKey = 'login:' . strtolower($username) . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        if (!pa_login_throttle($throttleKey, 5, 900)) {
+            jsonError('Too many login attempts. Please wait 15 minutes and try again.', 429);
+            break;
+        }
+
         $user = $db->fetch(
             'SELECT * FROM users WHERE (username = ? OR email = ?) AND is_active = 1',
             [$username, $username]
@@ -481,8 +487,7 @@ switch ($action) {
         }
 
         if ($userRole !== $normalizedInput) {
-            $actualRole = ucfirst(strtolower($user['role']));
-            jsonError("Incorrect role selection. This account is registered as: {$actualRole}");
+            jsonError('Incorrect role selection.');
             break;
         }
 
@@ -496,6 +501,8 @@ switch ($action) {
             break;
         }
 
+        pa_login_throttle_clear('login:' . strtolower($username) . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+        session_regenerate_id(true);
         $_SESSION['user_id']  = $user['user_id'];
         $_SESSION['username'] = $user['username'];
         $_SESSION['role']     = strtoupper($user['role']);
@@ -524,7 +531,7 @@ switch ($action) {
         $role          = strtoupper(trim($_POST['role'] ?? 'ADOPTER'));
         $privacyAccept = ($_POST['privacy_accepted'] ?? '0') === '1';
 
-        $allowedRoles = ['ADOPTER', 'SHELTER', 'VETERINARY', 'ADMIN'];
+        $allowedRoles = ['ADOPTER', 'SHELTER', 'VETERINARY'];
 
         if (!$privacyAccept) {
             jsonError('You must accept the privacy policy to create an account.');
@@ -607,6 +614,7 @@ switch ($action) {
 
             log_action($userId, 'privacy_consent', 'Accepted privacy policy at registration', $role, $username);
 
+            session_regenerate_id(true);
             $_SESSION['user_id']  = $userId;
             $_SESSION['username'] = $username;
             $_SESSION['role']     = $role;
@@ -648,6 +656,11 @@ switch ($action) {
         }
 
         $email = strtolower(trim($_POST['email'] ?? ''));
+        $otpThrottleKey = 'otp_request:' . $email . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        if (!pa_login_throttle($otpThrottleKey, 3, 600)) {
+            jsonError('Too many OTP requests. Please wait 10 minutes and try again.', 429);
+            break;
+        }
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             jsonError('Please enter a valid email address.');
             break;
@@ -714,6 +727,13 @@ switch ($action) {
             jsonError('OTP must be 6 digits.');
             break;
         }
+
+        $otpThrottleKey = 'otp_verify:' . $email . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        if (!pa_login_throttle($otpThrottleKey, 8, 900)) {
+            jsonError('Too many OTP attempts. Request a new OTP and wait 15 minutes.', 429);
+            break;
+        }
+
         if ($password !== $confirm) {
             jsonError('Passwords do not match.');
             break;

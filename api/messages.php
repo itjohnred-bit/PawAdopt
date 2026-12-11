@@ -131,6 +131,8 @@ switch ($action) {
         break;
 
     case 'send':
+        pa_require_csrf();
+        
         $convId = (int) ($_POST['conv_id'] ?? 0);
         $text = trim((string) ($_POST['message'] ?? ''));
 
