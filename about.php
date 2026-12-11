@@ -1,5 +1,3 @@
-
-
 <?php
 
 //
@@ -27,7 +25,8 @@ $slides = [
 <!-- Fonts: Pacifico (script logo), Playfair Display (headings), Nunito (body) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Nunito:wght@400;600;700;800&family=Alfa+Slab+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/pawadopt-theme.css?v=1">
 
 <style>
 :root{

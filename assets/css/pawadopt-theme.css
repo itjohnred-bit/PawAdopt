@@ -1,0 +1,45 @@
+/* PawAdopt shared visual baseline. Customization UI overrides remain in user-theme.css/restyle.css. */
+:root {
+    --pa-brand-teal: #0d9488;
+    --pa-brand-teal-dark: #0f766e;
+    --pa-brand-teal-light: #ccfbf1;
+    --pa-brand-teal-pale: #f0fdfa;
+    --pa-brand-forest: #134e43;
+    --pa-brand-red: #b33927;
+    --pa-brand-ink: #16302b;
+    --pa-brand-muted: #64748b;
+    --pa-font-base: 'Nunito', Arial, sans-serif;
+}
+
+html,
+body:not(.pa-user-theme) {
+    font-family: var(--pa-font-base);
+}
+
+button,
+input,
+textarea,
+select {
+    font-family: inherit;
+}
+
+body:not(.pa-user-theme):not(.auth-body) {
+    color: var(--pa-brand-ink);
+}
+
+body:not(.pa-user-theme) a {
+    transition: color .18s ease, background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+body:not(.pa-user-theme) .btn-primary,
+body:not(.pa-user-theme) .btn-primary:hover {
+    background-color: var(--pa-brand-teal-dark);
+    border-color: var(--pa-brand-teal-dark);
+}
+
+body:not(.pa-user-theme) .card,
+body:not(.pa-user-theme) .stat-card,
+body:not(.pa-user-theme) .pet-card,
+body:not(.pa-user-theme) .page-header {
+    border-radius: 20px;
+}

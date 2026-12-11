@@ -89,6 +89,7 @@ function e($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Alfa+Slab+One&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="assets/css/pawadopt-theme.css?v=1">
 <style>
 /* =========================================================
    PAW-ADOPT DESIGN TOKENS  — matched to the login screen
@@ -282,7 +283,7 @@ section{ position:relative; padding: 40px 0; }
 .eyebrow.on-dark{ color:#a9e8d8; }
 
 h1,h2{ font-family: var(--slab); font-weight:400; color: var(--ink); }
-h2{ font-size: clamp(30px, 3.4vw, 46px); line-height:1.15; letter-spacing:.3px; }
+h2{ font-size: clamp(30px, 3.4vw, 46px); line-height: 1.15; letter-spacing:.3px; }
 h2 em{ font-family: var(--script); font-style:normal; color: var(--red); font-size:.92em; }
 
 .section-head{ margin-bottom: 34px; display:flex; justify-content:space-between; align-items:flex-end; gap:30px; }

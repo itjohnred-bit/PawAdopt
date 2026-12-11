@@ -126,6 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pawbo
     <link rel="stylesheet" href="assets/css/dark-mode.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/pawadopt-theme.css?v=1">
 </head>
 <body class="auth-body">
 
@@ -701,9 +702,12 @@ function clearErrors() {
     position:relative;
     box-shadow:0 12px 28px rgba(13,148,136,.35);
     transition:transform .2s, box-shadow .2s;
-    touch-action:manipulation;
+    touch-action:none;
+    user-select:none;
 }
 #paLauncher:hover{transform:translateY(-2px) scale(1.05);box-shadow:0 18px 36px rgba(13,148,136,.42)}
+#paLauncher.pa-dragging{transform:scale(1.08);cursor:grabbing!important;box-shadow:0 18px 36px rgba(13,148,136,.48)}
+body.pa-bot-dragging,body.pa-bot-dragging *{user-select:none!important;cursor:grabbing!important}
 #paLauncher img,#paWindow .pa-header img{width:100%!important;height:100%!important;max-width:56px;max-height:56px;object-fit:contain;display:block}
 .pa-notif-dot{position:absolute;top:-4px;right:-4px;width:16px;height:16px;background:#e11d48;border-radius:50%;border:2px solid #fff;animation:paPulse 1.6s infinite}
 @keyframes paPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
@@ -870,6 +874,7 @@ function clearErrors() {
             runLocalAction(message);
             setBusy(false);
             input.focus();
+            syncChatWindow();
         }
     }
 
@@ -884,36 +889,126 @@ function clearErrors() {
             greeted = true;
             addMsg('Hi! I’m PawBot 🐾 Ask me about adoption, registration, support, or Paw-Adopt features.', 'bot');
         }
-        if (win.classList.contains('open')) input.focus();
+        if (win.classList.contains('open')) {
+            input.focus();
+            syncChatWindow();
+        }
         return false;
     }
 
     window.togglePawBot = toggleBot;
-    launcher.addEventListener('click', toggleBot);
-    launcher.addEventListener('touchstart', toggleBot, { passive: false });
-    closeBtn.addEventListener('click', function (event) {
+
+    let dragging = false;
+    let dragged = false;
+    let startX = 0;
+    let startY = 0;
+    let originX = 0;
+    let originY = 0;
+
+    function clampLauncher(left, top) {
+        const rect = launcher.getBoundingClientRect();
+        const maxX = Math.max(8, window.innerWidth - rect.width - 8);
+        const maxY = Math.max(8, window.innerHeight - rect.height - 8);
+        const x = Math.min(Math.max(8, left), maxX);
+        const y = Math.min(Math.max(8, top), maxY);
+        launcher.style.position = 'fixed';
+        launcher.style.left = x + 'px';
+        launcher.style.top = y + 'px';
+        launcher.style.right = 'auto';
+        launcher.style.bottom = 'auto';
+        try {
+            localStorage.setItem('paBotX', String(x));
+            localStorage.setItem('paBotY', String(y));
+        } catch (error) {}
+        syncChatWindow();
+    }
+
+    function syncChatWindow() {
+        if (!win.classList.contains('open')) return;
+        const rect = launcher.getBoundingClientRect();
+        const width = Math.min(360, window.innerWidth - 24);
+        const height = Math.min(520, Math.max(320, window.innerHeight - 24));
+        win.style.position = 'fixed';
+        win.style.width = width + 'px';
+        win.style.height = height + 'px';
+        win.style.bottom = 'auto';
+        win.style.top = Math.max(12, Math.min(rect.top - height - 10, window.innerHeight - height - 12)) + 'px';
+        win.style.left = (rect.left + rect.width / 2 < window.innerWidth / 2
+            ? Math.max(12, rect.left)
+            : Math.max(12, rect.right - width)) + 'px';
+        win.style.right = 'auto';
+    }
+
+    try {
+        const savedX = parseFloat(localStorage.getItem('paBotX'));
+        const savedY = parseFloat(localStorage.getItem('paBotY'));
+        if (Number.isFinite(savedX) && Number.isFinite(savedY)) {
+            clampLauncher(savedX, savedY);
+        }
+    } catch (error) {}
+
+    launcher.addEventListener('pointerdown', function (event) {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        dragging = true;
+        dragged = false;
+        startX = event.clientX;
+        startY = event.clientY;
+        const rect = launcher.getBoundingClientRect();
+        originX = rect.left;
+        originY = rect.top;
+        launcher.setPointerCapture?.(event.pointerId);
+        document.body.classList.add('pa-bot-dragging');
         event.preventDefault();
-        win.classList.remove('open');
     });
-    form.addEventListener('submit', function (event) {
+
+    launcher.addEventListener('pointermove', function (event) {
+        if (!dragging) return;
+        const dx = event.clientX - startX;
+        const dy = event.clientY - startY;
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) dragged = true;
+        if (dragged) {
+            launcher.classList.add('pa-dragging');
+            clampLauncher(originX + dx, originY + dy);
+        }
         event.preventDefault();
-        const text = input.value.trim();
-        if (!text || busy) return;
-        addMsg(text, 'user');
-        input.value = '';
-        askGemini(text);
     });
-    QUICK.forEach(function (label) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'pa-chip';
-        b.textContent = label;
-        b.addEventListener('click', function () {
-            if (busy) return;
-            addMsg(label, 'user');
-            askGemini(label);
-        });
-        quick.appendChild(b);
+
+    launcher.addEventListener('pointerup', function (event) {
+        if (!dragging) return;
+        dragging = false;
+        document.body.classList.remove('pa-bot-dragging');
+        launcher.classList.remove('pa-dragging');
+
+        if (dragged) {
+            const rect = launcher.getBoundingClientRect();
+            const snapX = rect.left + rect.width / 2 < window.innerWidth / 2
+                ? 8
+                : window.innerWidth - rect.width - 8;
+            clampLauncher(snapX, rect.top);
+            setTimeout(() => { dragged = false; }, 250);
+            event.preventDefault();
+        } else {
+            toggleBot(event);
+        }
+    });
+
+    launcher.addEventListener('pointercancel', function () {
+        dragging = false;
+        dragged = false;
+        launcher.classList.remove('pa-dragging');
+        document.body.classList.remove('pa-bot-dragging');
+    });
+
+    launcher.addEventListener('click', function (event) {
+        if (dragged) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    }, true);
+
+    window.addEventListener('resize', function () {
+        const rect = launcher.getBoundingClientRect();
+        clampLauncher(rect.left, rect.top);
     });
 })();
 </script>
