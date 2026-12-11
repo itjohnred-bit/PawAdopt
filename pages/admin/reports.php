@@ -5,65 +5,87 @@ $pageTitle = 'Reports & Analytics';
 $user = getCurrentUser();
 $db   = Database::getInstance();
 
-// Stats
+// Stats - every query is isolated so one missing/legacy table cannot break the page.
 $stats = [
-    'total_users'    => $db->fetch("SELECT COUNT(*) as c FROM users")['c'] ?? 0,
-    'total_adopters' => $db->fetch("SELECT COUNT(*) as c FROM users WHERE role='ADOPTER'")['c'] ?? 0,
-    'total_shelters' => $db->fetch("SELECT COUNT(*) as c FROM users WHERE role='SHELTER'")['c'] ?? 0,
-    'verified_sh'    => $db->fetch("SELECT COUNT(*) as c FROM shelter_profiles WHERE is_verified=1")['c'] ?? 0,
-    'total_pets'     => $db->fetch("SELECT COUNT(*) as c FROM pets WHERE status!='Removed'")['c'] ?? 0,
-    'available_pets' => $db->fetch("SELECT COUNT(*) as c FROM pets WHERE status='Available'")['c'] ?? 0,
-    'pending_pets'   => $db->fetch("SELECT COUNT(*) as c FROM pets WHERE status='Pending'")['c'] ?? 0,
-    'adopted_pets'   => $db->fetch("SELECT COUNT(*) as c FROM pets WHERE status='Adopted'")['c'] ?? 0,
-    'total_apps'     => $db->fetch("SELECT COUNT(*) as c FROM adoption_applications")['c'] ?? 0,
-    'approved_apps'  => $db->fetch("SELECT COUNT(*) as c FROM adoption_applications WHERE status='Approved'")['c'] ?? 0,
-    'rejected_apps'  => $db->fetch("SELECT COUNT(*) as c FROM adoption_applications WHERE status='Rejected'")['c'] ?? 0,
-    'total_msgs'     => $db->fetch("SELECT COUNT(*) as c FROM messages")['c'] ?? 0,
+    'total_users' => 0, 'total_adopters' => 0, 'total_shelters' => 0,
+    'verified_sh' => 0, 'total_pets' => 0, 'available_pets' => 0,
+    'pending_pets' => 0, 'adopted_pets' => 0, 'total_apps' => 0,
+    'approved_apps' => 0, 'rejected_apps' => 0, 'total_msgs' => 0,
 ];
 
-$monthlyRegs = $db->fetchAll(
-    "SELECT DATE_FORMAT(created_at,'%b') as month, COUNT(*) as count
-     FROM users WHERE created_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
-     GROUP BY DATE_FORMAT(created_at,'%Y-%m') ORDER BY MIN(created_at)"
-);
+$reportQueries = [
+    'total_users'    => "SELECT COUNT(*) AS c FROM users",
+    'total_adopters' => "SELECT COUNT(*) AS c FROM users WHERE role='ADOPTER'",
+    'total_shelters' => "SELECT COUNT(*) AS c FROM users WHERE role IN ('SHELTER','VETERINARY')",
+    'verified_sh'    => "SELECT COUNT(*) AS c FROM shelter_profiles WHERE is_verified=1",
+    'total_pets'     => "SELECT COUNT(*) AS c FROM pets WHERE status!='Removed'",
+    'available_pets' => "SELECT COUNT(*) AS c FROM pets WHERE status='Available'",
+    'pending_pets'   => "SELECT COUNT(*) AS c FROM pets WHERE status='Pending'",
+    'adopted_pets'   => "SELECT COUNT(*) AS c FROM pets WHERE status='Adopted'",
+    'total_apps'     => "SELECT COUNT(*) AS c FROM adoption_applications",
+    'approved_apps'  => "SELECT COUNT(*) AS c FROM adoption_applications WHERE status='Approved'",
+    'rejected_apps'  => "SELECT COUNT(*) AS c FROM adoption_applications WHERE status='Rejected'",
+    'total_msgs'     => "SELECT COUNT(*) AS c FROM messages",
+];
 
-$monthlyAdoptions = $db->fetchAll(
-    "SELECT DATE_FORMAT(reviewed_at,'%b') as month, COUNT(*) as count
-     FROM adoption_applications WHERE status='Approved' AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
-     GROUP BY DATE_FORMAT(reviewed_at,'%Y-%m') ORDER BY MIN(reviewed_at)"
-);
-
-// Defensive: never let a missing column kill the whole Reports page.
-try {
-    $monthlyAdoptions = $db->fetchAll(
-        "SELECT DATE_FORMAT(reviewed_at,'%b') as month, COUNT(*) as count
-         FROM adoption_applications WHERE status='Approved' AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
-         GROUP BY DATE_FORMAT(reviewed_at,'%Y-%m') ORDER BY MIN(reviewed_at)"
-    );
-} catch (Throwable $e) {
-    error_log('PawAdopt reports: ' . $e->getMessage());
-    $monthlyAdoptions = [];
-}
-// Defensive: never let a missing column kill the whole Reports page.
-try {
-    $monthlyAdoptions = $db->fetchAll(
-        "SELECT DATE_FORMAT(reviewed_at,'%b') as month, COUNT(*) as count
-         FROM adoption_applications WHERE status='Approved' AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
-         GROUP BY DATE_FORMAT(reviewed_at,'%Y-%m') ORDER BY MIN(reviewed_at)"
-    );
-} catch (Throwable $e) {
-    error_log('PawAdopt reports: ' . $e->getMessage());
-    $monthlyAdoptions = [];
+foreach ($reportQueries as $key => $sql) {
+    try {
+        $row = $db->fetch($sql);
+        $stats[$key] = (int) ($row['c'] ?? 0);
+    } catch (Throwable $e) {
+        error_log('PawAdopt reports [' . $key . ']: ' . $e->getMessage());
+    }
 }
 
+$monthlyRegs = [];
+try {
+    $monthlyRegs = $db->fetchAll(
+        "SELECT DATE_FORMAT(created_at,'%b') AS month, COUNT(*) AS count
+         FROM users
+         WHERE created_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
+         GROUP BY DATE_FORMAT(created_at,'%Y-%m')
+         ORDER BY MIN(created_at)"
+    );
+} catch (Throwable $e) {
+    error_log('PawAdopt reports monthly registrations: ' . $e->getMessage());
+}
 
-$topSpecies = $db->fetchAll(
-    "SELECT species, COUNT(*) as count FROM pets WHERE status!='Removed' GROUP BY species ORDER BY count DESC"
-);
+$monthlyAdoptions = [];
+try {
+    $monthlyAdoptions = $db->fetchAll(
+        "SELECT DATE_FORMAT(reviewed_at,'%b') AS month, COUNT(*) AS count
+         FROM adoption_applications
+         WHERE status='Approved' AND reviewed_at IS NOT NULL
+           AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
+         GROUP BY DATE_FORMAT(reviewed_at,'%Y-%m')
+         ORDER BY MIN(reviewed_at)"
+    );
+} catch (Throwable $e) {
+    error_log('PawAdopt reports monthly adoptions: ' . $e->getMessage());
+}
 
-// Content management
-$aboutContent = $db->fetch("SELECT content_value FROM site_content WHERE content_key='about_text'");
-$termsContent = $db->fetch("SELECT content_value FROM site_content WHERE content_key='terms_text'");
+$topSpecies = [];
+try {
+    $topSpecies = $db->fetchAll(
+        "SELECT species, COUNT(*) AS count
+         FROM pets
+         WHERE status!='Removed'
+         GROUP BY species
+         ORDER BY count DESC"
+    );
+} catch (Throwable $e) {
+    error_log('PawAdopt reports species: ' . $e->getMessage());
+}
+
+// Content management - missing site_content must not terminate the page.
+$aboutContent = null;
+$termsContent = null;
+try {
+    $aboutContent = $db->fetch("SELECT content_value FROM site_content WHERE content_key='about_text'");
+    $termsContent = $db->fetch("SELECT content_value FROM site_content WHERE content_key='terms_text'");
+} catch (Throwable $e) {
+    error_log('PawAdopt reports site content: ' . $e->getMessage());
+}
 
 include __DIR__ . '/../../includes/header.php';
 ?>
@@ -143,8 +165,15 @@ include __DIR__ . '/../../includes/header.php';
 var API_URL = <?= json_encode(APP_URL) ?>;
 // Registration Chart
 const regLabels = <?= json_encode(array_column($monthlyRegs,'month')) ?>;
-const regData   = <?= json_encode(array_column($monthlyRegs,'count')) ?>;
-renderBarChart('regChart', regLabels, regData, 'Registrations');
+const regData   = <?= json_encode(array_map('intval', array_column($monthlyRegs,'count'))) ?>;
+const regCanvas = document.getElementById('regChart');
+if (regCanvas && window.Chart) {
+    new Chart(regCanvas, {
+        type: 'bar',
+        data: { labels: regLabels, datasets: [{ label: 'Registrations', data: regData, backgroundColor: '#0d9488', borderRadius: 8 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+}
 
 // Species Pie Chart
 const speciesLabels = <?= json_encode(array_column($topSpecies,'species')) ?>;

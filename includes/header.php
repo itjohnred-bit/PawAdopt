@@ -4,8 +4,18 @@ startSession();
 requireLogin();
 $currentUser = getCurrentUser();
 
-$unreadNotifs = getUnreadNotificationCount($currentUser['user_id']);
-$unreadMsgs   = getUnreadMessageCount($currentUser['user_id']);
+$unreadNotifs = 0;
+$unreadMsgs = 0;
+try {
+    $unreadNotifs = getUnreadNotificationCount($currentUser['user_id']);
+} catch (Throwable $e) {
+    error_log('PawAdopt header notification count: ' . $e->getMessage());
+}
+try {
+    $unreadMsgs = getUnreadMessageCount($currentUser['user_id']);
+} catch (Throwable $e) {
+    error_log('PawAdopt header message count: ' . $e->getMessage());
+}
 
 $role = $currentUser['role'];
 $basePath = APP_URL;
