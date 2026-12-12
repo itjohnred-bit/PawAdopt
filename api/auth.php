@@ -11,6 +11,79 @@ startSession();
 
 $pdo = Database::getInstance()->getConnection();
 
+if (!function_exists('pa_auth_ensure_login_attempts_table')) {
+    function pa_auth_ensure_login_attempts_table(PDO $pdo): bool
+    {
+        static $ready = null;
+        if ($ready !== null) return $ready;
+
+        try {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS auth_login_attempts (
+                identifier_hash CHAR(64) NOT NULL,
+                ip_hash CHAR(64) NOT NULL,
+                failed_attempts SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+                window_started_at DATETIME NOT NULL,
+                locked_until DATETIME DEFAULT NULL,
+                PRIMARY KEY (identifier_hash, ip_hash),
+                KEY idx_auth_login_locked_until (locked_until)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            $ready = true;
+        } catch (Throwable $e) {
+            error_log('PawAdopt login lockout storage unavailable: ' . $e->getMessage());
+            $ready = false;
+        }
+        return $ready;
+    }
+
+    function pa_auth_login_key(string $username, string $ip): array
+    {
+        return [
+            hash('sha256', strtolower(trim($username))),
+            hash('sha256', $ip !== '' ? $ip : 'unknown'),
+        ];
+    }
+
+    function pa_auth_is_login_locked(PDO $pdo, string $identifierHash, string $ipHash): bool
+    {
+        try {
+            $stmt = $pdo->prepare('SELECT (locked_until > NOW()) AS is_locked FROM auth_login_attempts WHERE identifier_hash = ? AND ip_hash = ?');
+            $stmt->execute([$identifierHash, $ipHash]);
+            return (bool) $stmt->fetchColumn();
+        } catch (Throwable $e) {
+            error_log('PawAdopt login lockout check failed: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    function pa_auth_record_login_failure(PDO $pdo, string $identifierHash, string $ipHash): void
+    {
+        try {
+            $stmt = $pdo->prepare("INSERT INTO auth_login_attempts
+                (identifier_hash, ip_hash, failed_attempts, window_started_at, locked_until)
+            VALUES (?, ?, 1, NOW(), NULL)
+            ON DUPLICATE KEY UPDATE
+                locked_until = IF(window_started_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE), NULL,
+                    IF(failed_attempts >= 4 AND (locked_until IS NULL OR locked_until < NOW()),
+                        DATE_ADD(NOW(), INTERVAL 15 MINUTE), locked_until)),
+                failed_attempts = IF(window_started_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE), 1, failed_attempts + 1),
+                window_started_at = IF(window_started_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE), NOW(), window_started_at)");
+            $stmt->execute([$identifierHash, $ipHash]);
+        } catch (Throwable $e) {
+            error_log('PawAdopt login lockout update failed: ' . $e->getMessage());
+        }
+    }
+
+    function pa_auth_clear_login_failures(PDO $pdo, string $identifierHash, string $ipHash): void
+    {
+        try {
+            $stmt = $pdo->prepare('DELETE FROM auth_login_attempts WHERE identifier_hash = ? AND ip_hash = ?');
+            $stmt->execute([$identifierHash, $ipHash]);
+        } catch (Throwable $e) {
+            error_log('PawAdopt login lockout cleanup failed: ' . $e->getMessage());
+        }
+    }
+}
+
 if (!function_exists('pa_has_account_deletion_table')) {
     function pa_has_account_deletion_table(PDO $pdo): bool
     {
@@ -454,26 +527,42 @@ switch ($action) {
         }
 
         $db = Database::getInstance();
-
-        $throttleKey = 'login:' . strtolower($username) . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-        if (!pa_login_throttle($throttleKey, 5, 900)) {
-            jsonError('Too many login attempts. Please wait 15 minutes and try again.', 429);
-            break;
-        }
-
         $user = $db->fetch(
             'SELECT * FROM users WHERE (username = ? OR email = ?) AND is_active = 1',
             [$username, $username]
         );
 
+        $lockoutEnabled = pa_auth_ensure_login_attempts_table($pdo);
+        $loginIdentity = $user ? 'user:' . (int) $user['user_id'] : 'input:' . strtolower($username);
+        $throttleKey = 'login:' . $loginIdentity . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        [$identifierHash, $ipHash] = pa_auth_login_key($loginIdentity, (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+        if ($lockoutEnabled && pa_auth_is_login_locked($pdo, $identifierHash, $ipHash)) {
+            jsonError('Too many unsuccessful login attempts. Please wait 15 minutes before trying again.', 429);
+            break;
+        }
+        if (!$lockoutEnabled && pa_login_is_throttled($throttleKey, 5, 900)) {
+            jsonError('Too many unsuccessful login attempts. Please wait 15 minutes before trying again.', 429);
+            break;
+        }
+
         if (!$user) {
-            jsonError('Username or email not found.');
+            if ($lockoutEnabled) {
+                pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
+            } else {
+                pa_login_throttle($throttleKey, 5, 900);
+            }
+            jsonError('Invalid username/email or password.');
             break;
         }
 
         if (!password_verify($password, $user['password_hash'])) {
+            if ($lockoutEnabled) {
+                pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
+            } else {
+                pa_login_throttle($throttleKey, 5, 900);
+            }
             log_action($user['user_id'], 'failed_login', 'Failed login attempt for user: ' . $user['username'], strtoupper($user['role']), $user['username']);
-            jsonError('Incorrect password.');
+            jsonError('Invalid username/email or password.');
             break;
         }
 
@@ -501,7 +590,11 @@ switch ($action) {
             break;
         }
 
-        pa_login_throttle_clear('login:' . strtolower($username) . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+        if ($lockoutEnabled) {
+            pa_auth_clear_login_failures($pdo, $identifierHash, $ipHash);
+        } else {
+            pa_login_throttle_clear($throttleKey);
+        }
         session_regenerate_id(true);
         $_SESSION['user_id']  = $user['user_id'];
         $_SESSION['username'] = $user['username'];

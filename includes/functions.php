@@ -51,6 +51,14 @@ function pa_login_throttle(string $key, int $limit = 5, int $windowSeconds = 900
     return true;
 }
 
+function pa_login_is_throttled(string $key, int $limit = 5, int $windowSeconds = 900): bool {
+    $now = time();
+    $bucket = $_SESSION['pa_login_attempts'][$key] ?? [];
+    $bucket = array_values(array_filter($bucket, static fn($time) => $now - (int) $time < $windowSeconds));
+    $_SESSION['pa_login_attempts'][$key] = $bucket;
+    return count($bucket) >= $limit;
+}
+
 function pa_login_throttle_clear(string $key): void {
     unset($_SESSION['pa_login_attempts'][$key]);
 }

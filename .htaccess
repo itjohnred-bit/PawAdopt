@@ -1,4 +1,4 @@
-Options -Indexes
+ Options -Indexes
 ServerSignature Off
 
 <IfModule mod_headers.c>
