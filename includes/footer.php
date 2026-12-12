@@ -236,8 +236,9 @@ aside.sidebar::before {
 
     var openBtn = document.getElementById('sbOpenBtn');
     var KEY = 'pawadopt_sidebar_closed';
+    var drawerQuery = window.matchMedia('(max-width: 1024px)');
     var isDrawer = document.body.classList.contains('pa-restyle') ||
-                   window.matchMedia('(max-width: 900px)').matches;
+                   drawerQuery.matches;
 
 
     function applyState(closed) {
@@ -252,6 +253,16 @@ aside.sidebar::before {
     var stored = null;
     try { stored = localStorage.getItem(KEY); } catch (e) {}
     applyState(stored === null ? isDrawer : stored === '1');
+
+    var onDrawerBreakpointChange = function () {
+        isDrawer = document.body.classList.contains('pa-restyle') || drawerQuery.matches;
+        applyState(sidebar.classList.contains('collapsed'));
+    };
+    if (drawerQuery.addEventListener) {
+        drawerQuery.addEventListener('change', onDrawerBreakpointChange);
+    } else if (drawerQuery.addListener) {
+        drawerQuery.addListener(onDrawerBreakpointChange);
+    }
 
     function setClosed(closed) {
         applyState(closed);

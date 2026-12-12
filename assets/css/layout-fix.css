@@ -114,12 +114,25 @@ body.sidebar-closed:not(.pa-restyle) .app-footer { margin-left: 0 !important; }
 
 /* 7. Desktop (>1024px): sidebar is ALWAYS visible, whatever the stored toggle says */
 @media (min-width: 1025px) {
-    body:not(.pa-restyle) .sidebar {
+    body:not(.pa-restyle) .sidebar:not(.collapsed) {
         transform: none !important;
         opacity: 1 !important;
         pointer-events: auto !important;
     }
     #sbOpenBtn { display: none !important; }
+    body.sidebar-closed:not(.pa-restyle) .sidebar {
+        transform: translateX(-105%) !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+    body.sidebar-closed:not(.pa-restyle) #sbOpenBtn {
+        display: flex !important;
+    }
+    body.sidebar-closed:not(.pa-restyle) .top-header {
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+    }
 }
 
 /* 8. Split view / phone (≤1024px): sidebar becomes an OVERLAY drawer */
