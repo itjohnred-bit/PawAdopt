@@ -9,11 +9,14 @@
  * Environment, Apache .htaccess SetEnv, or a php.ini / .env loader):
  *   SMTP_HOST       (default: smtp.gmail.com)
  *   SMTP_PORT       (default: 587)
- *   SMTP_ENCRYPTION (default: tls)
+ *   SMTP_ENCRYPTION (default: tls; supported: tls, ssl, none)
  *   SMTP_USERNAME   — the sending mailbox address
  *   SMTP_PASSWORD   — the app password (SECRET — server-side only)
  *   SMTP_FROM_EMAIL
  *   SMTP_FROM_NAME
+ *
+ * Render Free web services block outbound SMTP ports 25, 465, and 587.
+ * Configure BREVO_API_KEY to send through Brevo's HTTPS API on those plans.
  *
  * The browser never receives any of these values: mail is sent
  * exclusively from server-side code (api/auth.php).

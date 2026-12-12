@@ -45,6 +45,26 @@ body:not(.pa-restyle) .main-content > .table-wrap {
 
 body:not(.pa-restyle) .admin-wrapper { display: block !important; }
 
+/* Let admin pages use document scrolling instead of a clipped inner panel. */
+body:not(.pa-restyle) {
+    height: auto !important;
+    min-height: 100vh;
+    overflow-x: hidden;
+    overflow-y: auto !important;
+}
+
+body:not(.pa-restyle) .admin-wrapper {
+    height: auto !important;
+    min-height: 100vh;
+    overflow: visible !important;
+}
+
+body:not(.pa-restyle) .main-content {
+    height: auto !important;
+    min-height: calc(100vh - 70px);
+    overflow: visible !important;
+}
+
 /* 4. Readability: solid white surfaces + dark text, even over bg images */
 body:not(.pa-restyle) .main-content { color: #1f2937; }
 body:not(.pa-restyle) .main-content .card,

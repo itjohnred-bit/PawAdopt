@@ -55,7 +55,7 @@ if (!function_exists('pa_auth_ensure_login_attempts_table')) {
         }
     }
 
-    function pa_auth_record_login_failure(PDO $pdo, string $identifierHash, string $ipHash): void
+    function pa_auth_record_login_failure(PDO $pdo, string $identifierHash, string $ipHash): array
     {
         try {
             $stmt = $pdo->prepare("INSERT INTO auth_login_attempts
@@ -68,8 +68,13 @@ if (!function_exists('pa_auth_ensure_login_attempts_table')) {
                 failed_attempts = IF(window_started_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE), 1, failed_attempts + 1),
                 window_started_at = IF(window_started_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE), NOW(), window_started_at)");
             $stmt->execute([$identifierHash, $ipHash]);
+            $stmt = $pdo->prepare('SELECT failed_attempts, (locked_until > NOW()) AS is_locked FROM auth_login_attempts WHERE identifier_hash = ? AND ip_hash = ?');
+            $stmt->execute([$identifierHash, $ipHash]);
+            $attempt = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            return ['failed_attempts' => (int) ($attempt['failed_attempts'] ?? 0), 'locked' => (bool) ($attempt['is_locked'] ?? false)];
         } catch (Throwable $e) {
             error_log('PawAdopt login lockout update failed: ' . $e->getMessage());
+            return ['failed_attempts' => 0, 'locked' => false];
         }
     }
 
@@ -284,24 +289,37 @@ if (!function_exists('pa_send_smtp_mail')) {
         // ── Brevo HTTP API route (works on hosts that block outbound SMTP ports) ──
         $brevoKey = getenv('BREVO_API_KEY') ?: ($_ENV['BREVO_API_KEY'] ?? $_SERVER['BREVO_API_KEY'] ?? '');
         if ($brevoKey !== '') {
+            $senderEmail = $cfg['from_email'] ?: $cfg['username'];
+            if ($senderEmail === '') {
+                throw new RuntimeException('Email sender address is not configured.');
+            }
+
             $bh = [
                 'Content-Type: application/json',
                 'api-key: ' . $brevoKey,
                 'accept: application/json',
             ];
             $bPayload = json_encode([
-                'sender' => ['name' => $cfg['from_name'] ?: 'PawAdopt', 'email' => $cfg['from_email'] ?: $cfg['username']],
+                'sender' => ['name' => $cfg['from_name'] ?: 'PawAdopt', 'email' => $senderEmail],
                 'to' => [['email' => $toEmail, 'name' => $toName]],
                 'subject' => $subject,
                 'htmlContent' => $htmlBody,
                 'textContent' => $textBody !== '' ? $textBody : trim(strip_tags($htmlBody)),
             ]);
+            if ($bPayload === false) {
+                throw new RuntimeException('Unable to encode email for Brevo.');
+            }
+
             $bch = curl_init('https://api.brevo.com/v3/smtp/email');
+            if ($bch === false) {
+                throw new RuntimeException('Unable to initialize the Brevo email request.');
+            }
             curl_setopt_array($bch, [
                 CURLOPT_POST => true,
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_HTTPHEADER => $bh,
                 CURLOPT_POSTFIELDS => $bPayload,
+                CURLOPT_CONNECTTIMEOUT => 10,
                 CURLOPT_TIMEOUT => 20,
             ]);
             $bRes = curl_exec($bch);
@@ -311,16 +329,20 @@ if (!function_exists('pa_send_smtp_mail')) {
             if ($bRes !== false && $bCode >= 200 && $bCode < 300) {
                 return true;
             }
-            error_log('PawAdopt Brevo send failed (HTTP ' . $bCode . '): ' . ($bErr !== '' ? $bErr : substr((string)$bRes, 0, 300)));
-            // fall through to SMTP socket if Brevo failed
+            $detail = $bErr !== '' ? $bErr : substr((string) $bRes, 0, 300);
+            error_log('PawAdopt Brevo send failed (HTTP ' . $bCode . '): ' . $detail);
+            throw new RuntimeException('Brevo email API request failed with HTTP ' . $bCode . '.');
         }
 
         if ($cfg['host'] === '' || $cfg['username'] === '' || $cfg['password'] === '' || $cfg['from_email'] === '') {
             throw new RuntimeException('SMTP settings are incomplete.');
         }
+        if (!in_array($cfg['encryption'], ['tls', 'ssl', 'none'], true) || $cfg['port'] < 1 || $cfg['port'] > 65535) {
+            throw new RuntimeException('SMTP encryption or port configuration is invalid.');
+        }
 
         $socket = stream_socket_client(
-            'tcp://' . $cfg['host'] . ':' . $cfg['port'],
+            ($cfg['encryption'] === 'ssl' ? 'ssl://' : 'tcp://') . $cfg['host'] . ':' . $cfg['port'],
             $errno,
             $errstr,
             20,
@@ -545,25 +567,32 @@ switch ($action) {
             break;
         }
 
-        if (!$user) {
+        $respondInvalidLogin = static function () use ($pdo, $lockoutEnabled, $identifierHash, $ipHash, $throttleKey): void {
             if ($lockoutEnabled) {
-                pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
+                $attempt = pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
             } else {
                 pa_login_throttle($throttleKey, 5, 900);
+                $attempt = ['failed_attempts' => pa_login_throttle_count($throttleKey), 'locked' => false];
             }
-            jsonError('Invalid username/email or password.');
-            break;
+            $locked = (bool) $attempt['locked'];
+            $remaining = max(0, 5 - (int) $attempt['failed_attempts']);
+            $message = $locked
+                ? 'Too many unsuccessful login attempts. Your account is locked for 15 minutes.'
+                : 'Invalid username/email or password. ' . $remaining . ' attempts remaining before a 15-minute lockout.';
+            jsonResponse([
+                'success' => false,
+                'message' => $message,
+                'data' => ['attempts_remaining' => $remaining, 'locked' => $locked, 'cooldown_minutes' => $locked ? 15 : 0],
+            ], $locked ? 429 : 401);
+        };
+
+        if (!$user) {
+            $respondInvalidLogin();
         }
 
         if (!password_verify($password, $user['password_hash'])) {
-            if ($lockoutEnabled) {
-                pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
-            } else {
-                pa_login_throttle($throttleKey, 5, 900);
-            }
             log_action($user['user_id'], 'failed_login', 'Failed login attempt for user: ' . $user['username'], strtoupper($user['role']), $user['username']);
-            jsonError('Invalid username/email or password.');
-            break;
+            $respondInvalidLogin();
         }
 
         // Accept VETERINARY and SHELTER interchangeably at login so both
@@ -785,18 +814,31 @@ switch ($action) {
         $expiresAt = date('Y-m-d H:i:s', strtotime('+10 minutes'));
 
         try {
-            $db->execute('UPDATE password_reset_otps SET used_at = NOW() WHERE email = ? AND used_at IS NULL', [$email]);
             $db->execute(
                 'INSERT INTO password_reset_otps (user_id, email, otp_hash, expires_at, request_ip) VALUES (?, ?, ?, ?, ?)',
                 [$user['user_id'], $email, $otpHash, $expiresAt, $requestIp]
             );
-            pa_send_reset_otp_email($email, (string)($user['username'] ?? 'User'), $otp);
+            $resetId = (int) $db->lastInsertId();
+            try {
+                pa_send_reset_otp_email($email, (string)($user['username'] ?? 'User'), $otp);
+            } catch (Throwable $mailError) {
+                try {
+                    $db->execute('DELETE FROM password_reset_otps WHERE reset_id = ?', [$resetId]);
+                } catch (Throwable $cleanupError) {
+                    error_log('PawAdopt failed to remove unsent reset OTP: ' . $cleanupError->getMessage());
+                }
+                throw $mailError;
+            }
+            $db->execute(
+                'UPDATE password_reset_otps SET used_at = NOW() WHERE email = ? AND used_at IS NULL AND reset_id <> ?',
+                [$email, $resetId]
+            );
             $userRole = strtoupper((string)($user['role'] ?? 'ADOPTER'));
             log_action((int)$user['user_id'], 'request_password_reset_otp', 'Requested password reset OTP', $userRole, (string)($user['username'] ?? ''));
             jsonSuccess([], 'If that email exists, an OTP has been sent.');
         } catch (Throwable $e) {
             error_log('PawAdopt OTP send failed: ' . $e->getMessage());
-            jsonError('Unable to send OTP right now. Check SMTP configuration and try again.');
+            jsonError('Unable to send OTP right now. Check email configuration and try again.');
         }
         break;
 

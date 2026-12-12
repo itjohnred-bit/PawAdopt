@@ -205,27 +205,28 @@ include __DIR__ . '/../../includes/header.php';
             <div class="wizard-section active" id="section-1">
                 <div class="form-group">
                     <label>Applicant Type</label>
-                    <select name="app_type" class="form-control" onchange="toggleAppType(this.value)">
+                    <select name="app_type" class="form-control" onchange="toggleAppType(this.value)" required>
                         <option value="Individual">Individual</option>
                         <option value="Institution">Group / Institution</option>
                     </select>
                 </div>
                 <div id="individual-fields">
                     <div class="form-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                        <div class="form-group"><label>Full Name</label><input type="text" name="full_name" class="form-control" value="<?= sanitize($user['username']) ?>"></div>
+                        <div class="form-group"><label>Full Name</label><input type="text" name="full_name" class="form-control" value="<?= sanitize($user['username']) ?>" minlength="2" maxlength="120" required></div>
                         <div class="form-group">
                             <label>Sex</label>
-                            <select name="sex" class="form-control"><option>Male</option><option>Female</option><option>Prefer not to say</option></select>
+                            <select name="sex" class="form-control" required><option value="">Select</option><option>Male</option><option>Female</option><option>Prefer not to say</option></select>
                         </div>
                     </div>
                     <div class="form-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
                         <div class="form-group">
                             <label>Date of Birth</label>
-                            <input type="date" name="dob" class="form-control" max="2026-12-31" oninput="if(this.value.split('-')[0]?.length > 4) this.value = ''">
+                            <input type="date" name="dob" class="form-control" max="<?= date('Y-m-d') ?>" required>
                         </div>
                         <div class="form-group">
                             <label>Civil Status</label>
-                            <select name="civil_status" class="form-control">
+                            <select name="civil_status" class="form-control" required>
+                                <option value="">Select</option>
                                 <option>Single</option>
                                 <option>Married</option>
                                 <option>Widowed</option>
@@ -234,38 +235,44 @@ include __DIR__ . '/../../includes/header.php';
                         </div>
                     </div>
                 </div>
+                <div id="institution-fields" style="display:none;">
+                    <div class="form-group"><label>Institution / Group Name</label><input type="text" name="institution_name" class="form-control" minlength="2" maxlength="160" disabled></div>
+                    <div class="form-group"><label>Representative Full Name</label><input type="text" name="representative_name" class="form-control" minlength="2" maxlength="120" disabled></div>
+                </div>
             </div>
 
             <div class="wizard-section" id="section-2" style="display:none;">
-                <div class="form-group"><label>Complete Address</label><textarea name="address" class="form-control" rows="3" placeholder="Unit, Street, Barangay, City, Province"></textarea></div>
+                <div class="form-group"><label>Complete Address</label><textarea name="address" class="form-control" rows="3" minlength="8" maxlength="500" placeholder="Unit, Street, Barangay, City, Province" required></textarea></div>
                 <div class="form-group">
                     <label>Residence Status</label>
-                    <select name="residence_status" class="form-control"><option>Owned</option><option>Rented</option><option>Leased</option><option>Mortgaged</option></select>
+                    <select name="residence_status" class="form-control" required><option value="">Select</option><option>Owned</option><option>Rented</option><option>Leased</option><option>Mortgaged</option></select>
                 </div>
-                <div class="form-group"><label>Mobile Number</label><input type="text" name="phone" class="form-control"></div>
+                <div class="form-group"><label>Mobile Number</label><input type="tel" name="phone" class="form-control" inputmode="tel" pattern="(?:\+?63|0)9[0-9]{9}" title="Enter a Philippine mobile number, such as 09171234567 or +639171234567." required></div>
             </div>
 
             <div class="wizard-section" id="section-3" style="display:none;">
                 <div class="form-group">
                     <label>Average Monthly Income</label>
-                    <select name="income" class="form-control">
+                    <select name="income" class="form-control" required>
+                        <option value="">Select</option>
                         <option>₱15,000–30,000</option>
                         <option>₱31,000–60,000</option>
                         <option>₱61,000–90,000</option>
                         <option>₱91,000+</option>
                     </select>
                 </div>
-                <div class="form-group"><label>Source of Income</label><input type="text" name="income_source" class="form-control"></div>
+                <div class="form-group"><label>Source of Income</label><input type="text" name="income_source" class="form-control" minlength="2" maxlength="120" required></div>
             </div>
 
             <div class="wizard-section" id="section-4" style="display:none;">
                 <div class="form-group">
                     <label>Have you ever owned a pet before?</label>
-                    <div style="display:flex; gap:20px;"><label><input type="radio" name="owned_before" value="Yes"> Yes</label><label><input type="radio" name="owned_before" value="No"> No</label></div>
+                    <div style="display:flex; gap:20px;"><label><input type="radio" name="owned_before" value="Yes" required> Yes</label><label><input type="radio" name="owned_before" value="No" required> No</label></div>
                 </div>
                 <div class="form-group">
                     <label>What do you do when your pet gets sick?</label>
-                    <select name="sick_policy" class="form-control">
+                    <select name="sick_policy" class="form-control" required>
+                        <option value="">Select</option>
                         <option>Bring to Veterinarian</option>
                         <option>Self-medicate</option>
                         <option>Consult Online</option>
@@ -276,22 +283,22 @@ include __DIR__ . '/../../includes/header.php';
             <div class="wizard-section" id="section-5" style="display:none;">
                 <div class="form-group">
                     <label>Do you currently own pets?</label>
-                    <select name="has_current_pets" class="form-control" onchange="toggleCurrentPets(this.value)">
+                    <select name="has_current_pets" class="form-control" onchange="toggleCurrentPets(this.value)" required>
                         <option value="No">No</option>
                         <option value="Yes">Yes</option>
                     </select>
                 </div>
                 <div id="current-pet-details" style="display:none;">
-                    <textarea name="current_pet_info" class="form-control" placeholder="Please list your current pets and their vaccination status..."></textarea>
+                    <textarea name="current_pet_info" class="form-control" maxlength="1000" placeholder="Please list your current pets and their vaccination status..." disabled></textarea>
                 </div>
             </div>
 
             <div class="wizard-section" id="section-6" style="display:none;">
                 <div class="form-group">
                     <label>Do you currently have a veterinarian?</label>
-                    <select name="has_vet" class="form-control"><option>No</option><option>Yes</option></select>
+                    <select name="has_vet" class="form-control" onchange="toggleHasVet(this.value)" required><option value="">Select</option><option>No</option><option>Yes</option></select>
                 </div>
-                <div class="form-group"><label>Vet Clinic Name (If any)</label><input type="text" name="vet_clinic" class="form-control"></div>
+                <div class="form-group" id="vet-clinic-field" style="display:none;"><label>Vet Clinic Name</label><input type="text" name="vet_clinic" class="form-control" minlength="2" maxlength="160" disabled></div>
             </div>
 
             <div class="wizard-section" id="section-7" style="display:none;">
@@ -300,7 +307,7 @@ include __DIR__ . '/../../includes/header.php';
                     <p>By clicking submit, you agree that adopted pets should be treated as family members and you provide permission for follow-up visits.</p>
                     <div class="form-group">
                         <label>Why do you want to adopt <?= sanitize($pet['name']) ?>?</label>
-                        <textarea name="why_adopt" class="form-control" rows="4" required></textarea>
+                        <textarea name="why_adopt" class="form-control" rows="4" minlength="20" maxlength="2000" required></textarea>
                     </div>
                 </div>
             </div>
@@ -317,7 +324,6 @@ include __DIR__ . '/../../includes/header.php';
 window.currentStep = window.currentStep || 1;
 window.totalSteps = 7;
 const petId = <?= $petId ?>;
-const storageKey = `screening_progress_${petId}`;
 
 window.stepTitles = [
     "Section 1: Applicant Information",
@@ -331,46 +337,19 @@ window.stepTitles = [
 
 document.addEventListener("DOMContentLoaded", () => {
     updateStepUI();
-    
     const form = document.getElementById("adoptionWizardForm");
     if (!form) return;
 
-    const savedData = localStorage.getItem(storageKey);
-    if (savedData) {
-        try {
-            const data = JSON.parse(savedData);
-            Object.keys(data).forEach(key => {
-                const field = form.elements[key];
-                if (field) {
-                    if (field instanceof RadioNodeList || field.type === "radio") {
-                        const target = Array.from(form.elements[key]).find(el => el.value === data[key]);
-                        if (target) target.checked = true;
-                    } else {
-                        field.value = data[key];
-                    }
-                }
-            });
-            
-            if (data.app_type) toggleAppType(data.app_type);
-            if (data.has_current_pets) toggleCurrentPets(data.has_current_pets);
-        } catch (e) {
-            console.error("Error formatting saved progress data:", e);
-        }
-    }
-
-    form.addEventListener("input", () => {
-        const formData = new FormData(form);
-        const dataObject = {};
-        formData.forEach((value, key) => {
-            if (key !== 'action' && key !== 'pet_id') {
-                dataObject[key] = value;
-            }
-        });
-        localStorage.setItem(storageKey, JSON.stringify(dataObject));
-    });
+    try { localStorage.removeItem(`screening_progress_${petId}`); } catch (error) {}
+    toggleAppType(form.elements.app_type.value);
+    toggleCurrentPets(form.elements.has_current_pets.value);
+    toggleHasVet(form.elements.has_vet.value);
+    form.addEventListener("input", clearWizardFieldError);
+    form.addEventListener("change", clearWizardFieldError);
 });
 
 function changeStep(stepDirection) {
+    if (stepDirection > 0 && !validateWizardStep(window.currentStep)) return;
     if (stepDirection === 1 && window.currentStep === window.totalSteps) {
         const form = document.getElementById("adoptionWizardForm");
         submitAdoptionApp(petId, form);
@@ -385,6 +364,33 @@ function changeStep(stepDirection) {
 
     document.getElementById(`section-${window.currentStep}`).style.display = "block";
     updateStepUI();
+}
+
+function validateWizardStep(step) {
+    const section = document.getElementById(`section-${step}`);
+    if (!section) return false;
+    const fields = Array.from(section.querySelectorAll("input, select, textarea"))
+        .filter(field => !field.disabled && field.type !== "hidden");
+
+    for (const field of fields) {
+        if (field.required && typeof field.value === "string" && !field.value.trim()) {
+            field.setCustomValidity("Please complete this field before continuing.");
+        } else {
+            field.setCustomValidity("");
+        }
+        if (!field.checkValidity()) {
+            field.reportValidity();
+            field.focus();
+            return false;
+        }
+    }
+    return true;
+}
+
+function clearWizardFieldError(event) {
+    if (event.target && typeof event.target.setCustomValidity === "function") {
+        event.target.setCustomValidity("");
+    }
 }
 
 function updateStepUI() {
@@ -408,18 +414,47 @@ function updateStepUI() {
 }
 
 function toggleAppType(val) {
-    const fields = document.getElementById("individual-fields");
-    if (fields) fields.style.display = val === "Institution" ? "none" : "block";
+    const individual = document.getElementById("individual-fields");
+    const institution = document.getElementById("institution-fields");
+    const individualActive = val !== "Institution";
+    if (individual) individual.style.display = individualActive ? "block" : "none";
+    if (institution) institution.style.display = individualActive ? "none" : "block";
+    individual?.querySelectorAll("input, select, textarea").forEach(field => {
+        field.disabled = !individualActive;
+        field.required = individualActive;
+    });
+    institution?.querySelectorAll("input, select, textarea").forEach(field => {
+        field.disabled = individualActive;
+        field.required = !individualActive;
+    });
 }
 
 function toggleCurrentPets(val) {
     const details = document.getElementById("current-pet-details");
-    if (details) details.style.display = val === "Yes" ? "block" : "none";
+    const active = val === "Yes";
+    if (details) details.style.display = active ? "block" : "none";
+    details?.querySelectorAll("input, select, textarea").forEach(field => {
+        field.disabled = !active;
+        field.required = active;
+    });
+}
+
+function toggleHasVet(val) {
+    const field = document.getElementById("vet-clinic-field");
+    const input = field?.querySelector("input");
+    const active = val === "Yes";
+    if (field) field.style.display = active ? "block" : "none";
+    if (input) {
+        input.disabled = !active;
+        input.required = active;
+    }
 }
 
 async function apiRequest(url, method = 'GET', body = null) {
     try {
-        const options = { method, headers: {} };
+        const options = { method, headers: {}, credentials: 'same-origin' };
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
+        if (csrf) options.headers['X-CSRF-Token'] = csrf;
         if (body) {
             if (body instanceof URLSearchParams) {
                 options.headers['Content-Type'] = 'application/x-www-form-urlencoded';
@@ -430,8 +465,11 @@ async function apiRequest(url, method = 'GET', body = null) {
             }
         }
         const response = await fetch(url, options);
-        if (!response.ok) throw new Error('Network error');
-        return await response.json();
+        const result = await response.json();
+        if (!response.ok && !result.message) {
+            return { success: false, message: 'Request failed. Please review the form and try again.' };
+        }
+        return result;
     } catch (error) {
         console.error('API Error:', error);
         return { success: false, message: 'Connection failed.' };
@@ -480,7 +518,6 @@ async function submitAdoptionApp(petId, form) {
     try {
     const res = await apiRequest('<?= APP_URL ?>/api/applications.php', 'POST', params);
     if (res.success) {
-        localStorage.removeItem(storageKey);
         alert('Application submitted cleanly! 🐾');
         window.location.reload();
     } else {

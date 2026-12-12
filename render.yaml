@@ -63,6 +63,8 @@ services:
         sync: false
       - key: SMTP_FROM_NAME
         value: PawAdopt
+      - key: BREVO_API_KEY
+        sync: false          # HTTPS email API; needed when SMTP ports are blocked
     # ── Persistent uploads (OPTIONAL — paid plans only) ──
     # Render's free tier has an EPHEMERAL filesystem: uploaded pet photos /
     # avatars are wiped on every redeploy. To persist them, upgrade to a paid

@@ -32,7 +32,8 @@ function pa_require_csrf(): void {
         jsonError('Cross-origin request denied.', 403);
     }
     $token = (string) ($_POST['csrf_token'] ?? $_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
-    if (!verifyCsrfToken($token) && !hash_equals((string) ($_SESSION['csrf'] ?? ''), $token)) {
+    $legacyToken = (string) ($_SESSION['csrf'] ?? '');
+    if ($token === '' || (!verifyCsrfToken($token) && ($legacyToken === '' || !hash_equals($legacyToken, $token)))) {
         jsonError('Invalid CSRF token. Refresh the page and try again.', 403);
     }
 }
@@ -57,6 +58,14 @@ function pa_login_is_throttled(string $key, int $limit = 5, int $windowSeconds =
     $bucket = array_values(array_filter($bucket, static fn($time) => $now - (int) $time < $windowSeconds));
     $_SESSION['pa_login_attempts'][$key] = $bucket;
     return count($bucket) >= $limit;
+}
+
+function pa_login_throttle_count(string $key, int $windowSeconds = 900): int {
+    $now = time();
+    $bucket = $_SESSION['pa_login_attempts'][$key] ?? [];
+    $bucket = array_values(array_filter($bucket, static fn($time) => $now - (int) $time < $windowSeconds));
+    $_SESSION['pa_login_attempts'][$key] = $bucket;
+    return count($bucket);
 }
 
 function pa_login_throttle_clear(string $key): void {

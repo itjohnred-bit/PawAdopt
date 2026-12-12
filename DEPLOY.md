@@ -83,6 +83,14 @@ Render Dashboard → **pawadopt-web** → **Environment** → add:
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_ENCRYPTION` | For e-mail | no | `smtp.gmail.com` / `587` / `tls` |
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | For e-mail | **yes** | Gmail app-password; the old one was exposed — revoke it |
 | `SMTP_FROM_EMAIL` / `SMTP_FROM_NAME` | For e-mail | no | sender identity |
+| `BREVO_API_KEY` | For e-mail on Render Free | **yes** | Brevo API key; use a verified sender address in `SMTP_FROM_EMAIL` |
+
+**Render Free services cannot send outbound traffic on SMTP ports 25, 465, or
+587.** Configuring SMTP variables alone will therefore not deliver password
+reset emails on the Free plan. Create a Brevo API key, verify the sender address
+configured in `SMTP_FROM_EMAIL`, and set `BREVO_API_KEY` in the Render service
+environment. The application then sends email over HTTPS instead of SMTP. On
+hosts that allow outbound SMTP, the API key is optional.
 
 Full documented reference with purposes and required-flags: `.env.example`.
 

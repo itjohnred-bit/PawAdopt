@@ -14,11 +14,98 @@ switch ($action) {
 
     case 'submit':
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { jsonError('Method not allowed', 405); exit; }
+        pa_require_csrf();
         if (!$user || strtoupper($user['role']) !== 'ADOPTER') { jsonError('Adopters only.'); exit; }
 
         $petId   = (int)($_POST['pet_id'] ?? 0);
-        $message = trim($_POST['notes'] ?? $_POST['message'] ?? '');
         if (!$petId) { jsonError('Pet ID is required.'); exit; }
+
+        $clean = static function (string $key, int $maxLength): string {
+            $value = trim(strip_tags((string) ($_POST[$key] ?? '')));
+            return function_exists('mb_substr') ? mb_substr($value, 0, $maxLength, 'UTF-8') : substr($value, 0, $maxLength);
+        };
+        $tooShort = static function (string $value, int $minimum): bool {
+            $length = function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
+            return $length < $minimum;
+        };
+
+        $appType = (string) ($_POST['app_type'] ?? '');
+        if (!in_array($appType, ['Individual', 'Institution'], true)) {
+            jsonError('Choose an applicant type.', 422);
+            exit;
+        }
+
+        $screening = [
+            'app_type' => $appType,
+            'address' => $clean('address', 500),
+            'residence_status' => (string) ($_POST['residence_status'] ?? ''),
+            'phone' => trim((string) ($_POST['phone'] ?? '')),
+            'income' => (string) ($_POST['income'] ?? ''),
+            'income_source' => $clean('income_source', 120),
+            'owned_before' => (string) ($_POST['owned_before'] ?? ''),
+            'sick_policy' => (string) ($_POST['sick_policy'] ?? ''),
+            'has_current_pets' => (string) ($_POST['has_current_pets'] ?? ''),
+            'has_vet' => (string) ($_POST['has_vet'] ?? ''),
+            'why_adopt' => $clean('why_adopt', 2000),
+        ];
+
+        if ($appType === 'Individual') {
+            $screening['full_name'] = $clean('full_name', 120);
+            $screening['sex'] = (string) ($_POST['sex'] ?? '');
+            $screening['dob'] = (string) ($_POST['dob'] ?? '');
+            $screening['civil_status'] = (string) ($_POST['civil_status'] ?? '');
+            if ($tooShort($screening['full_name'], 2)
+                || !in_array($screening['sex'], ['Male', 'Female', 'Prefer not to say'], true)
+                || !in_array($screening['civil_status'], ['Single', 'Married', 'Widowed', 'Separated'], true)) {
+                jsonError('Complete the applicant information in section 1.', 422);
+                exit;
+            }
+            $dob = DateTimeImmutable::createFromFormat('!Y-m-d', $screening['dob']);
+            $dobErrors = DateTimeImmutable::getLastErrors();
+            if (!$dob || ($dobErrors && ($dobErrors['warning_count'] || $dobErrors['error_count']))
+                || $dob->format('Y-m-d') !== $screening['dob'] || $dob > new DateTimeImmutable('today')) {
+                jsonError('Enter a valid date of birth that is not in the future.', 422);
+                exit;
+            }
+        } else {
+            $screening['institution_name'] = $clean('institution_name', 160);
+            $screening['representative_name'] = $clean('representative_name', 120);
+            if ($tooShort($screening['institution_name'], 2) || $tooShort($screening['representative_name'], 2)) {
+                jsonError('Enter the institution and representative names in section 1.', 422);
+                exit;
+            }
+        }
+
+        $incomeOptions = ['₱15,000–30,000', '₱31,000–60,000', '₱61,000–90,000', '₱91,000+'];
+        if ($tooShort($screening['address'], 8)
+            || !in_array($screening['residence_status'], ['Owned', 'Rented', 'Leased', 'Mortgaged'], true)
+            || !preg_match('/^(?:\\+?63|0)9[0-9]{9}$/', $screening['phone'])
+            || !in_array($screening['income'], $incomeOptions, true)
+            || $tooShort($screening['income_source'], 2)
+            || !in_array($screening['owned_before'], ['Yes', 'No'], true)
+            || !in_array($screening['sick_policy'], ['Bring to Veterinarian', 'Self-medicate', 'Consult Online'], true)
+            || !in_array($screening['has_current_pets'], ['Yes', 'No'], true)
+            || !in_array($screening['has_vet'], ['Yes', 'No'], true)
+            || $tooShort($screening['why_adopt'], 20)) {
+            jsonError('Complete all required application fields with valid answers before submitting.', 422);
+            exit;
+        }
+
+        if ($screening['has_current_pets'] === 'Yes') {
+            $screening['current_pet_info'] = $clean('current_pet_info', 1000);
+            if ($tooShort($screening['current_pet_info'], 5)) {
+                jsonError('Describe your current pets and their vaccination status.', 422);
+                exit;
+            }
+        }
+        if ($screening['has_vet'] === 'Yes') {
+            $screening['vet_clinic'] = $clean('vet_clinic', 160);
+            if ($tooShort($screening['vet_clinic'], 2)) {
+                jsonError('Enter your veterinary clinic name.', 422);
+                exit;
+            }
+        }
+        $message = $screening['why_adopt'];
 
         $pet = $db->fetch("SELECT pet_id, shelter_id, status FROM pets WHERE pet_id = ?", [$petId]);
         if (!$pet) { jsonError('Pet not found.'); exit; }
@@ -32,12 +119,6 @@ switch ($action) {
         );
         if ($existing) { jsonError('You already applied for this pet.'); exit; }
 
-        $screening = [];
-        foreach ($_POST as $k => $v) {
-            if (!in_array($k, ['action','pet_id','notes','message'], true)) {
-                $screening[$k] = is_string($v) ? trim($v) : $v;
-            }
-        }
         $screeningJson = $screening ? json_encode($screening, JSON_UNESCAPED_UNICODE) : null;
 
         $db->execute(
@@ -66,6 +147,7 @@ switch ($action) {
 
     case 'cancel':
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { jsonError('Method not allowed', 405); exit; }
+        pa_require_csrf();
         if (!$user) { jsonError('Please log in.'); exit; }
 
         $appId = (int)($_POST['application_id'] ?? 0);
@@ -137,6 +219,7 @@ switch ($action) {
 
     case 'review':
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { jsonError('Method not allowed', 405); exit; }
+        pa_require_csrf();
         if (!$user) { jsonError('Please log in.'); exit; }
 
         $appId  = (int)($_POST['application_id'] ?? 0);
