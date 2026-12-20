@@ -15,9 +15,6 @@
  *   SMTP_FROM_EMAIL
  *   SMTP_FROM_NAME
  *
- * Render Free web services block outbound SMTP ports 25, 465, and 587.
- * Configure BREVO_API_KEY to send through Brevo's HTTPS API on those plans.
- *
  * The browser never receives any of these values: mail is sent
  * exclusively from server-side code (api/auth.php).
  */

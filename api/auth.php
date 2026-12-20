@@ -383,54 +383,6 @@ if (!function_exists('pa_send_smtp_mail')) {
     {
         $cfg = pa_smtp_config();
 
-        // ── Brevo HTTP API route (works on hosts that block outbound SMTP ports) ──
-        $brevoKey = getenv('BREVO_API_KEY') ?: ($_ENV['BREVO_API_KEY'] ?? $_SERVER['BREVO_API_KEY'] ?? '');
-        if ($brevoKey !== '') {
-            $senderEmail = $cfg['from_email'] ?: $cfg['username'];
-            if ($senderEmail === '') {
-                throw new RuntimeException('Email sender address is not configured.');
-            }
-
-            $bh = [
-                'Content-Type: application/json',
-                'api-key: ' . $brevoKey,
-                'accept: application/json',
-            ];
-            $bPayload = json_encode([
-                'sender' => ['name' => $cfg['from_name'] ?: 'PawAdopt', 'email' => $senderEmail],
-                'to' => [['email' => $toEmail, 'name' => $toName]],
-                'subject' => $subject,
-                'htmlContent' => $htmlBody,
-                'textContent' => $textBody !== '' ? $textBody : trim(strip_tags($htmlBody)),
-            ]);
-            if ($bPayload === false) {
-                throw new RuntimeException('Unable to encode email for Brevo.');
-            }
-
-            $bch = curl_init('https://api.brevo.com/v3/smtp/email');
-            if ($bch === false) {
-                throw new RuntimeException('Unable to initialize the Brevo email request.');
-            }
-            curl_setopt_array($bch, [
-                CURLOPT_POST => true,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_HTTPHEADER => $bh,
-                CURLOPT_POSTFIELDS => $bPayload,
-                CURLOPT_CONNECTTIMEOUT => 10,
-                CURLOPT_TIMEOUT => 20,
-            ]);
-            $bRes = curl_exec($bch);
-            $bErr = curl_error($bch);
-            $bCode = (int) curl_getinfo($bch, CURLINFO_HTTP_CODE);
-            curl_close($bch);
-            if ($bRes !== false && $bCode >= 200 && $bCode < 300) {
-                return true;
-            }
-            $detail = $bErr !== '' ? $bErr : substr((string) $bRes, 0, 300);
-            error_log('PawAdopt Brevo send failed (HTTP ' . $bCode . '): ' . $detail);
-            throw new RuntimeException('Brevo email API request failed with HTTP ' . $bCode . '.');
-        }
-
         if ($cfg['host'] === '' || $cfg['username'] === '' || $cfg['password'] === '' || $cfg['from_email'] === '') {
             throw new RuntimeException('SMTP settings are incomplete.');
         }
