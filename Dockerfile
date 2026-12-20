@@ -27,6 +27,7 @@ RUN apt-get update && apt-get install -y \
 RUN { echo "display_errors = Off"; \
       echo "display_startup_errors = Off"; \
       echo "log_errors = On"; \
+      echo "error_reporting = E_ALL"; \
       echo "error_log = /dev/stderr"; \
       echo "expose_php = Off"; \
     } > /usr/local/etc/php/conf.d/pawadopt-prod.ini

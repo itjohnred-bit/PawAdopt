@@ -386,6 +386,8 @@ if (!function_exists('pa_send_mailjet_mail')) {
         $statusCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
         curl_close($curl);
 
+        error_log('MJ HTTP=' . $statusCode . ' curl_error=' . $curlError, 0);
+
         if ($response === false || $curlError !== '') {
             throw new RuntimeException('Mailjet request failed: ' . $curlError);
         }
@@ -922,6 +924,7 @@ switch ($action) {
         break;
 
     case 'resend_verification_otp':
+        error_log('HIT resend_verification_otp', 0);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { jsonError('Method not allowed', 405); break; }
 
         if (!pa_auth_ensure_email_verifications_table($pdo) || !pa_auth_ensure_email_verified_column($pdo)) {
