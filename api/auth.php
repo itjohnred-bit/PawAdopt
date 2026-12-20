@@ -239,7 +239,7 @@ if (!function_exists('pa_smtp_config')) {
     function pa_smtp_config(): array
     {
         return [
-            'host' => defined('SMTP_HOST') ? (string) SMTP_HOST : '',
+            'host' => defined('SMTP_HOST') ? trim((string) SMTP_HOST) : '',
             'port' => defined('SMTP_PORT') ? (int) SMTP_PORT : 587,
             'encryption' => defined('SMTP_ENCRYPTION') ? strtolower((string) SMTP_ENCRYPTION) : 'tls',
             'username' => defined('SMTP_USERNAME') ? trim((string) SMTP_USERNAME) : '',

@@ -30,10 +30,10 @@ $pa_env = static function (string $key, string $default = ''): string {
     return ($value !== '') ? $value : $default;
 };
 
-define('SMTP_HOST',       $pa_env('SMTP_HOST', 'smtp.gmail.com'));
+define('SMTP_HOST',       trim($pa_env('SMTP_HOST', 'smtp.gmail.com')));
+define('SMTP_ENCRYPTION', strtolower(trim($pa_env('SMTP_ENCRYPTION', 'tls'))));
 define('SMTP_PORT',       (int) $pa_env('SMTP_PORT', '587'));
-define('SMTP_ENCRYPTION', $pa_env('SMTP_ENCRYPTION', 'tls'));
-define('SMTP_USERNAME',   $pa_env('SMTP_USERNAME'));
+define('SMTP_USERNAME',   trim($pa_env('SMTP_USERNAME')));
 define('SMTP_PASSWORD',   $pa_env('SMTP_PASSWORD')); // SECRET — env var only
 define('SMTP_FROM_EMAIL', $pa_env('SMTP_FROM_EMAIL', $pa_env('SMTP_USERNAME')));
 define('SMTP_FROM_NAME',  $pa_env('SMTP_FROM_NAME', 'PawAdopt'));
