@@ -84,7 +84,6 @@ include __DIR__ . '/../../includes/header.php';
                         class="btn btn-sm <?= $u['is_active']?'btn-warning':'btn-success' ?>">
                     <?= $u['is_active']?'Deactivate':'Activate' ?>
                 </button>
-                <button onclick="deleteUser(<?= $u['user_id'] ?>)" class="btn btn-danger btn-sm">Delete</button>
                 <?php else: ?>
                 <span class="text-muted" style="font-size:.8rem">You</span>
                 <?php endif; ?>
@@ -146,16 +145,6 @@ async function approveUser(userId, status) {
     else showToast(res.message || 'Action failed.', 'error');
 }
 
-async function deleteUser(userId) {
-    confirmAction('Permanently delete this user? This cannot be undone!', async () => {
-        const res = await apiRequest(API_BASE + '/api/admin.php','POST',new URLSearchParams({action:'delete_user',user_id:userId}));
-        if (res.success) { 
-            document.getElementById('user-'+userId)?.remove(); 
-            showToast('User deleted.'); 
-        }
-        else showToast(res.message,'error');
-    });
-}
 </script>
 
 <?php include __DIR__ . '/../../includes/footer.php'; ?>
