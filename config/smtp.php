@@ -25,7 +25,10 @@
 $pa_env = static function (string $key, string $default = ''): string {
     $value = getenv($key);
     if ($value === false || $value === '') {
-        $value = $_ENV[$key] ?? $_SERVER[$key] ?? '';
+        $value = $_ENV[$key] ?? '';
+        if ($value === '') {
+            $value = $_SERVER[$key] ?? '';
+        }
     }
     return ($value !== '') ? $value : $default;
 };
