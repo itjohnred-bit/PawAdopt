@@ -77,7 +77,9 @@ if (!function_exists('pa_auth_ensure_login_attempts_table')) {
             return ['failed_attempts' => 0, 'locked' => false];
         }
     }
+}
 
+if (!function_exists('pa_auth_clear_login_failures')) {
     function pa_auth_clear_login_failures(PDO $pdo, string $identifierHash, string $ipHash): void
     {
         try {
@@ -235,13 +237,108 @@ if (!function_exists('pa_has_password_reset_table')) {
     }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   EMAIL VERIFICATION (new accounts) — added for the adopter signup gate.
+   Mirrors the password-reset OTP flow: 6-digit code, hashed, 10-minute
+   expiry, one active code per email, self-creating storage.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+if (!function_exists('pa_auth_ensure_email_verified_column')) {
+    /**
+     * Adds users.email_verified_at on first use, the same way
+     * pa_auth_ensure_login_attempts_table() adds auth_login_attempts.
+     * Returns false when the DB user cannot ALTER the table, so the caller
+     * can fall back to the old behaviour instead of locking people out.
+     */
+    function pa_auth_ensure_email_verified_column(PDO $pdo): bool
+    {
+        static $ready = null;
+        if ($ready !== null) return $ready;
+
+        try {
+            $cols = pa_table_columns($pdo, 'users');
+            if (!isset($cols['email_verified_at'])) {
+                $pdo->exec('ALTER TABLE users ADD COLUMN email_verified_at DATETIME NULL DEFAULT NULL');
+                // Legacy accounts predate this check — treat them as verified.
+                $pdo->exec('UPDATE users SET email_verified_at = created_at WHERE email_verified_at IS NULL');
+            }
+            $ready = true;
+        } catch (Throwable $e) {
+            error_log('PawAdopt email verification column unavailable: ' . $e->getMessage());
+            $ready = false;
+        }
+        return $ready;
+    }
+}
+
+if (!function_exists('pa_auth_ensure_email_verifications_table')) {
+    function pa_auth_ensure_email_verifications_table(PDO $pdo): bool
+    {
+        static $ready = null;
+        if ($ready !== null) return $ready;
+
+        try {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS email_verification_otps (
+                verify_id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                email VARCHAR(255) NOT NULL,
+                otp_hash VARCHAR(255) NOT NULL,
+                expires_at DATETIME NOT NULL,
+                used_at DATETIME NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                request_ip VARCHAR(64) NULL,
+                KEY idx_ev_email (email),
+                KEY idx_ev_user (user_id),
+                KEY idx_ev_expiry (expires_at),
+                KEY idx_ev_request_ip (request_ip)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            $ready = true;
+        } catch (Throwable $e) {
+            error_log('PawAdopt email verification storage unavailable: ' . $e->getMessage());
+            $ready = false;
+        }
+        return $ready;
+    }
+}
+
+if (!function_exists('pa_auth_issue_email_otp')) {
+    /**
+     * Creates a fresh 6-digit code and mails it. Same shape as the reset
+     * flow: the row is removed again if the mail throws, and any older
+     * code for that email is invalidated.
+     */
+    function pa_auth_issue_email_otp(PDO $pdo, int $userId, string $email, string $username, string $role = 'ADOPTER'): void
+    {
+        $otp = (string) random_int(100000, 999999);
+        $otpHash = password_hash($otp, PASSWORD_DEFAULT);
+        $expiresAt = date('Y-m-d H:i:s', strtotime('+10 minutes'));
+        $requestIp = $_SERVER['REMOTE_ADDR'] ?? '';
+
+        $ins = $pdo->prepare('INSERT INTO email_verification_otps (user_id, email, otp_hash, expires_at, request_ip) VALUES (?, ?, ?, ?, ?)');
+        $ins->execute([$userId, $email, $otpHash, $expiresAt, $requestIp]);
+        $verifyId = (int) $pdo->lastInsertId();
+
+        try {
+            pa_send_verification_otp_email($email, $username, $otp);
+        } catch (Throwable $mailError) {
+            $pdo->prepare('DELETE FROM email_verification_otps WHERE verify_id = ?')->execute([$verifyId]);
+            throw $mailError;
+        }
+
+        $pdo->prepare('UPDATE email_verification_otps SET used_at = NOW() WHERE email = ? AND used_at IS NULL AND verify_id <> ?')
+            ->execute([$email, $verifyId]);
+
+        log_action($userId, 'verification_otp_sent', 'Email verification code sent', strtoupper($role), $username);
+    }
+}
+
 if (!function_exists('pa_smtp_config')) {
     function pa_smtp_config(): array
     {
         return [
             'host' => defined('SMTP_HOST') ? trim((string) SMTP_HOST) : '',
             'port' => defined('SMTP_PORT') ? (int) SMTP_PORT : 587,
-            'encryption' => defined('SMTP_ENCRYPTION') ? strtolower((string) SMTP_ENCRYPTION) : 'tls',
+            'encryption' => defined('SMTP_ENCRYPTION') ? strtolower(trim((string) SMTP_ENCRYPTION)) : 'tls',
             'username' => defined('SMTP_USERNAME') ? trim((string) SMTP_USERNAME) : '',
             'password' => defined('SMTP_PASSWORD') ? preg_replace('/\s+/', '', (string) SMTP_PASSWORD) : '',
             'from_email' => defined('SMTP_FROM_EMAIL') ? trim((string) SMTP_FROM_EMAIL) : (defined('SMTP_USERNAME') ? trim((string) SMTP_USERNAME) : ''),
@@ -419,6 +516,24 @@ if (!function_exists('pa_send_reset_otp_email')) {
             . '<p style="margin:0;color:#6b7280">If you did not request a password reset, you can ignore this email.</p>'
             . '</div>';
         $text = "PawAdopt Password Reset\n\nHello {$username},\n\nUse this OTP to reset your password: {$otp}\nThis OTP expires in 10 minutes.\n\nIf you did not request this, ignore this email.";
+
+        return pa_send_smtp_mail($toEmail, $username, $subject, $html, $text);
+    }
+}
+
+if (!function_exists('pa_send_verification_otp_email')) {
+    function pa_send_verification_otp_email(string $toEmail, string $username, string $otp): bool
+    {
+        $subject = 'PawAdopt Email Verification Code';
+        $html = '<div style="font-family:Arial,sans-serif;padding:20px;color:#1f2937">'
+            . '<h2 style="margin:0 0 12px;color:#0f766e">Verify Your Email</h2>'
+            . '<p style="margin:0 0 14px">Hello ' . htmlspecialchars($username ?: 'PawAdopt user', ENT_QUOTES, 'UTF-8') . ',</p>'
+            . '<p style="margin:0 0 14px">Use this code to activate your PawAdopt account:</p>'
+            . '<div style="display:inline-block;padding:14px 20px;border-radius:12px;background:#ecfeff;color:#0f766e;font-size:28px;font-weight:800;letter-spacing:6px">' . htmlspecialchars($otp, ENT_QUOTES, 'UTF-8') . '</div>'
+            . '<p style="margin:16px 0 8px">This code expires in 10 minutes.</p>'
+            . '<p style="margin:0;color:#6b7280">If you did not create this account, you can ignore this email.</p>'
+            . '</div>';
+        $text = "PawAdopt Email Verification\n\nHello {$username},\n\nYour verification code: {$otp}\nThis code expires in 10 minutes.\n\nIf you did not create this account, ignore this email.";
 
         return pa_send_smtp_mail($toEmail, $username, $subject, $html, $text);
     }
@@ -619,6 +734,23 @@ switch ($action) {
             break;
         }
 
+        /* ── EMAIL VERIFICATION GATE (new) ────────────────────────────────
+           Unverified accounts get HTTP 403 + data.needs_verification so the
+           login page can jump straight to the verify panel. */
+        if (pa_auth_ensure_email_verified_column($pdo) && empty($user['email_verified_at'])) {
+            jsonResponse([
+                'success' => false,
+                'message' => 'Please verify your email address first. We sent a 6-digit code to ' . $user['email'] . '.',
+                'data' => [
+                    'needs_verification' => true,
+                    'email'    => $user['email'],
+                    'redirect' => APP_URL . '/login.php?verify=1&email=' . rawurlencode((string) $user['email']),
+                ],
+            ], 403);
+            break;
+        }
+        /* ── end email verification gate ──────────────────────────────── */
+
         if ($lockoutEnabled) {
             pa_auth_clear_login_failures($pdo, $identifierHash, $ipHash);
         } else {
@@ -735,7 +867,47 @@ switch ($action) {
             }
 
             log_action($userId, 'privacy_consent', 'Accepted privacy policy at registration', $role, $username);
+            log_action($userId, 'register', 'New account registered: ' . $username);
 
+            /* ── EMAIL VERIFICATION GATE (new) ────────────────────────────
+               No $_SESSION is created here. The adopter dashboard stays
+               locked by requireRole() until verify_email_otp succeeds.
+               If the storage can't be prepared we fall back to the old
+               behaviour rather than locking the user out. */
+            $verificationReady = pa_auth_ensure_email_verifications_table($pdo)
+                && pa_auth_ensure_email_verified_column($pdo);
+
+            if ($verificationReady) {
+                try {
+                    pa_auth_issue_email_otp($pdo, $userId, $email, $username, $role);
+                } catch (Throwable $mailError) {
+                    error_log('PawAdopt verification OTP send failed: ' . $mailError->getMessage());
+                    jsonSuccess(
+                        [
+                            'needs_verification' => true,
+                            'otp_sent'           => false,
+                            'email'              => $email,
+                            'redirect'           => APP_URL . '/login.php?verify=1&email=' . rawurlencode($email),
+                        ],
+                        'Account created, but we could not send the verification code. Tap "Resend code" to try again.'
+                    );
+                    break;
+                }
+
+                jsonSuccess(
+                    [
+                        'needs_verification' => true,
+                        'otp_sent'           => true,
+                        'email'              => $email,
+                        'redirect'           => APP_URL . '/login.php?verify=1&email=' . rawurlencode($email),
+                    ],
+                    'Account created! We sent a 6-digit verification code to ' . $email . '.'
+                );
+                break;
+            }
+            /* ── end email verification gate ───────────────────────────── */
+
+            // Fallback (verification storage unavailable)
             session_regenerate_id(true);
             $_SESSION['user_id']  = $userId;
             $_SESSION['username'] = $username;
@@ -746,8 +918,6 @@ switch ($action) {
                 'email' => $email,
                 'role' => $role,
             ];
-
-            log_action($userId, 'register', 'New account registered: ' . $username);
 
             $roleDir = strtolower($role);
             if ($roleDir === 'veterinary') $roleDir = 'shelter';
@@ -768,6 +938,184 @@ switch ($action) {
         } catch (Exception $e) {
             jsonError('Registration failed.');
         }
+        break;
+
+    /* ═══════════════════════════════════════════════════════════════════
+       NEW: verify_email_otp / resend_verification_otp
+       Same conventions as request_reset_otp / reset_password_otp.
+       ═══════════════════════════════════════════════════════════════════ */
+
+    case 'verify_email_otp':
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { jsonError('Method not allowed', 405); break; }
+
+        if (!pa_auth_ensure_email_verifications_table($pdo) || !pa_auth_ensure_email_verified_column($pdo)) {
+            jsonError('Email verification is not available right now.');
+            break;
+        }
+
+        $email = strtolower(trim($_POST['email'] ?? ''));
+        $otp = trim($_POST['otp'] ?? '');
+
+        if ($email === '' || $otp === '') {
+            jsonError('Email and verification code are required.');
+            break;
+        }
+        if (!preg_match('/^\d{6}$/', $otp)) {
+            jsonError('The verification code must be 6 digits.');
+            break;
+        }
+
+        $verifyThrottleKey = 'email_verify:' . $email . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        if (!pa_login_throttle($verifyThrottleKey, 8, 900)) {
+            jsonError('Too many verification attempts. Request a new code and wait 15 minutes.', 429);
+            break;
+        }
+
+        $db = Database::getInstance();
+        $user = $db->fetch('SELECT * FROM users WHERE email = ? AND is_active = 1 LIMIT 1', [$email]);
+        if (!$user) {
+            jsonError('Invalid email or verification code.');
+            break;
+        }
+        if (!empty($user['email_verified_at'])) {
+            jsonError('This email is already verified. You can sign in now.');
+            break;
+        }
+
+        $verifyRows = $db->fetchAll(
+            "SELECT *
+             FROM email_verification_otps
+             WHERE user_id = ? AND used_at IS NULL
+             ORDER BY verify_id DESC
+             LIMIT 5",
+            [$user['user_id']]
+        );
+        if (!$verifyRows) {
+            jsonError('No active verification code found. Request a new code first.');
+            break;
+        }
+
+        $matchedVerify = null;
+        $hasUnexpiredOtp = false;
+        foreach ($verifyRows as $row) {
+            if (strtotime((string) $row['expires_at']) < time()) {
+                $db->execute('UPDATE email_verification_otps SET used_at = NOW() WHERE verify_id = ?', [$row['verify_id']]);
+                continue;
+            }
+
+            $hasUnexpiredOtp = true;
+            if (password_verify($otp, (string) $row['otp_hash'])) {
+                $matchedVerify = $row;
+                break;
+            }
+        }
+
+        if (!$hasUnexpiredOtp) {
+            jsonError('Verification code expired. Request a new one.');
+            break;
+        }
+        if (!$matchedVerify) {
+            jsonError('Invalid verification code.');
+            break;
+        }
+
+        $db->execute('UPDATE users SET email_verified_at = NOW() WHERE user_id = ?', [$user['user_id']]);
+        $db->execute('UPDATE email_verification_otps SET used_at = NOW() WHERE email = ? AND used_at IS NULL', [$email]);
+        pa_login_throttle_clear($verifyThrottleKey);
+
+        $userRole = strtoupper((string) ($user['role'] ?? 'ADOPTER'));
+        log_action((int) $user['user_id'], 'email_verified', 'Email address verified', $userRole, (string) ($user['username'] ?? ''));
+
+        // Vets/shelters still need admin approval before they get a session.
+        $userCols = pa_table_columns($pdo, 'users');
+        if (in_array($userRole, ['SHELTER', 'VETERINARY'], true)
+            && isset($userCols['approval_status'])
+            && strtoupper((string) ($user['approval_status'] ?? 'APPROVED')) !== 'APPROVED') {
+            jsonSuccess(
+                ['redirect' => APP_URL . '/login.php?pending=1', 'pending' => true],
+                'Email verified! Your veterinary account is still awaiting admin approval.'
+            );
+            break;
+        }
+
+        // Verified — now (and only now) start the session, same shape as login.
+        session_regenerate_id(true);
+        $_SESSION['user_id']  = $user['user_id'];
+        $_SESSION['username'] = $user['username'];
+        $_SESSION['role']     = $userRole;
+        $_SESSION['user']     = [
+            'user_id'  => $user['user_id'],
+            'username' => $user['username'],
+            'email'    => $email,
+            'role'     => $userRole,
+        ];
+
+        log_action((int) $user['user_id'], 'login', 'Successful login after email verification');
+
+        $roleDir = strtolower((string) $user['role']);
+        if ($roleDir === 'veterinary') $roleDir = 'shelter';
+
+        jsonSuccess(
+            ['redirect' => APP_URL . "/pages/{$roleDir}/dashboard.php"],
+            'Email verified! Welcome to PawAdopt.'
+        );
+        break;
+
+    case 'resend_verification_otp':
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { jsonError('Method not allowed', 405); break; }
+
+        if (!pa_auth_ensure_email_verifications_table($pdo) || !pa_auth_ensure_email_verified_column($pdo)) {
+            jsonError('Email verification is not available right now.');
+            break;
+        }
+
+        $email = strtolower(trim($_POST['email'] ?? ''));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            jsonError('Please enter a valid email address.');
+            break;
+        }
+
+        $resendThrottleKey = 'verify_request:' . $email . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        if (!pa_login_throttle($resendThrottleKey, 3, 600)) {
+            jsonError('Too many code requests. Please wait 10 minutes and try again.', 429);
+            break;
+        }
+
+        $db = Database::getInstance();
+        $recentByEmail = $db->fetch(
+            "SELECT COUNT(*) AS c FROM email_verification_otps WHERE email = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 10 MINUTE)",
+            [$email]
+        );
+        $requestIp = $_SERVER['REMOTE_ADDR'] ?? '';
+        $recentByIp = $db->fetch(
+            "SELECT COUNT(*) AS c FROM email_verification_otps WHERE request_ip = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 10 MINUTE)",
+            [$requestIp]
+        );
+        if ((int) ($recentByEmail['c'] ?? 0) >= 3 || ($requestIp !== '' && (int) ($recentByIp['c'] ?? 0) >= 10)) {
+            jsonError('Too many code requests. Please wait a few minutes and try again.');
+            break;
+        }
+
+        $user = $db->fetch(
+            'SELECT user_id, username, role, email, email_verified_at FROM users WHERE email = ? AND is_active = 1 LIMIT 1',
+            [$email]
+        );
+
+        // Same "don't confirm the account exists" rule as request_reset_otp.
+        if (!$user || !empty($user['email_verified_at'])) {
+            jsonSuccess([], 'If that account still needs verification, a new code has been sent.');
+            break;
+        }
+
+        try {
+            pa_auth_issue_email_otp($pdo, (int) $user['user_id'], $email, (string) $user['username'], (string) $user['role']);
+        } catch (Throwable $e) {
+            error_log('PawAdopt verification OTP send failed: ' . $e->getMessage());
+            jsonError('Unable to send the verification code right now. Please try again later.');
+            break;
+        }
+
+        jsonSuccess([], 'A new 6-digit code has been sent to ' . $email . '.');
         break;
 
     case 'request_reset_otp':
