@@ -2,21 +2,15 @@
 /**
  * PAWAdopt - Fixed Audit Logs Dashboard
  */
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-if (!isset($_SESSION['user']) || strtoupper($_SESSION['user']['role'] ?? '') !== 'ADMIN') {
-    header('Location: ../../login.php');
-    exit();
-}
+require_once '../../includes/functions.php';
+startSession();
+requireRole('ADMIN');
 
 require_once '../../config/database.php';
-require_once '../../includes/functions.php';
 require_once '../../includes/functions_audit.php';
 
 $pdo = $pdo ?? $conn ?? Database::getInstance()->getConnection();
-$currentUser = $_SESSION['user'] ?? [];
+$currentUser = getCurrentUser();
 
 $logs = fetch_recent_audit_logs(50);
 $stats_data = get_audit_statistics(30);

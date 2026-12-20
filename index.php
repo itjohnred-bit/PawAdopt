@@ -1,12 +1,14 @@
 <?php
 
-if (session_status() === PHP_SESSION_NONE) {
-    @session_start();
-}
-
 if (file_exists(__DIR__ . '/config/database.php')) {
     require_once __DIR__ . '/config/database.php';
 }
+pa_timing_mark('functions_include_start');
+require_once __DIR__ . '/includes/functions.php';
+pa_timing_mark('functions_include_complete');
+pa_timing_mark('session_start');
+startSession();
+pa_timing_mark('session_complete');
 
 /* ---------------------------------------------------------------
    URL SHORTCUTS — change these to match your existing filenames
@@ -59,6 +61,7 @@ $initial = $displayName ? strtoupper(mb_substr($displayName, 0, 1)) : 'P';
 
 $landingStories = [];
 if (class_exists('Database')) {
+    pa_timing_mark('landing_query_start');
     try {
         $landingDb = Database::getInstance();
         $landingStories = $landingDb->fetchAll(
@@ -74,6 +77,8 @@ if (class_exists('Database')) {
     } catch (Throwable $e) {
         $landingStories = [];
     }
+    pa_timing_mark('landing_query_complete');
+    pa_emit_server_timing();
 }
 
 function e($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }

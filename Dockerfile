@@ -20,7 +20,8 @@ RUN apt-get update && apt-get install -y \
     zlib1g-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) pdo_mysql mysqli gd \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite headers expires \
+    && a2dismod status \
     && rm -rf /var/lib/apt/lists/*
 
 # --- Production PHP settings: never show errors/stack traces to users -------
@@ -36,6 +37,9 @@ RUN { echo "display_errors = Off"; \
 # The .dockerignore keeps the context small and prevents secrets (a real .env)
 # from ever entering the image. Credentials are provided via the environment.
 COPY . /var/www/html/
+
+# Load this after Debian's default security.conf so its ServerTokens setting wins.
+COPY docker/apache-security.conf /etc/apache2/conf-enabled/zz-pawadopt-security.conf
 
 # Runtime entrypoint: rewrites Apache's Listen directive to $PORT on every
 # boot and ensures the uploads directory is writable, then runs Apache.

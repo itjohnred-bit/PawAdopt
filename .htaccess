@@ -7,11 +7,29 @@ ServerSignature Off
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
     Header always set Cross-Origin-Opener-Policy "same-origin"
+
+    <FilesMatch "\.(?:css|js|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|eot)$">
+        Header always set Cache-Control "public, max-age=86400"
+    </FilesMatch>
+</IfModule>
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 day"
+    ExpiresByType application/javascript "access plus 1 day"
+    ExpiresByType image/svg+xml "access plus 1 day"
+    ExpiresByType image/png "access plus 1 day"
+    ExpiresByType image/jpeg "access plus 1 day"
+    ExpiresByType image/webp "access plus 1 day"
+    ExpiresByType font/woff2 "access plus 1 day"
 </IfModule>
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule ^(?:\.env(?:\..*)?|config|docker|sql|fpdf|pages/fpdf)(?:/|$) - [F,L]
+    RewriteRule ^server-status(?:/|$) - [F,L]
+    RewriteCond %{REQUEST_METHOD} !^(GET|POST|HEAD|OPTIONS)$ [NC]
+    RewriteRule ^ - [F,L]
 </IfModule>
 
 # Protect config directory

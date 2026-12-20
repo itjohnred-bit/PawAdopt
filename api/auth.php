@@ -37,9 +37,12 @@ if (!function_exists('pa_auth_ensure_login_attempts_table')) {
 
     function pa_auth_login_key(string $username, string $ip): array
     {
+        $accountHash = hash('sha256', strtolower(trim($username)));
+        $ipHash = hash('sha256', $ip !== '' ? $ip : 'unknown');
         return [
-            hash('sha256', strtolower(trim($username))),
-            hash('sha256', $ip !== '' ? $ip : 'unknown'),
+            'pair' => [$accountHash, $ipHash],
+            'account' => [$accountHash, hash('sha256', 'account-only')],
+            'ip' => [hash('sha256', 'ip-only'), $ipHash],
         ];
     }
 
@@ -80,11 +83,13 @@ if (!function_exists('pa_auth_ensure_login_attempts_table')) {
 }
 
 if (!function_exists('pa_auth_clear_login_failures')) {
-    function pa_auth_clear_login_failures(PDO $pdo, string $identifierHash, string $ipHash): void
+    function pa_auth_clear_login_failures(PDO $pdo, array $keys): void
     {
         try {
             $stmt = $pdo->prepare('DELETE FROM auth_login_attempts WHERE identifier_hash = ? AND ip_hash = ?');
-            $stmt->execute([$identifierHash, $ipHash]);
+            foreach ($keys as [$identifierHash, $ipHash]) {
+                $stmt->execute([$identifierHash, $ipHash]);
+            }
         } catch (Throwable $e) {
             error_log('PawAdopt login lockout cleanup failed: ' . $e->getMessage());
         }
@@ -545,6 +550,7 @@ if (!function_exists('pa_validate_password')) {
 }
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
+pa_require_csrf();
 
 switch ($action) {
     case 'login':
@@ -552,9 +558,8 @@ switch ($action) {
 
         $username  = trim($_POST['username'] ?? '');
         $password  = $_POST['password'] ?? '';
-        $roleInput = strtoupper(trim($_POST['role'] ?? ''));
 
-        if (!$username || !$password || !$roleInput) {
+        if (!$username || !$password) {
             jsonError('All fields are required.', 400);
             break;
         }
@@ -567,29 +572,60 @@ switch ($action) {
 
         $lockoutEnabled = pa_auth_ensure_login_attempts_table($pdo);
         $loginIdentity = $user ? 'user:' . (int) $user['user_id'] : 'input:' . strtolower($username);
-        $throttleKey = 'login:' . $loginIdentity . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-        [$identifierHash, $ipHash] = pa_auth_login_key($loginIdentity, (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
-        if ($lockoutEnabled && pa_auth_is_login_locked($pdo, $identifierHash, $ipHash)) {
-            jsonError('Too many unsuccessful login attempts. Please wait 15 minutes before trying again.', 429);
-            break;
+        $clientIp = pa_client_ip();
+        $throttleKeys = [
+            'pair' => 'login:' . $loginIdentity . ':' . $clientIp,
+            'account' => 'login-account:' . $loginIdentity,
+            'ip' => 'login-ip:' . $clientIp,
+        ];
+        $loginKeys = pa_auth_login_key($loginIdentity, $clientIp);
+        $locked = false;
+        if ($lockoutEnabled) {
+            foreach ($loginKeys as [$identifierHash, $ipHash]) {
+                if (pa_auth_is_login_locked($pdo, $identifierHash, $ipHash)) {
+                    $locked = true;
+                    break;
+                }
+            }
+        } else {
+            foreach ($throttleKeys as $throttleKey) {
+                if (pa_login_is_throttled($throttleKey, 5, 900)) {
+                    $locked = true;
+                    break;
+                }
+            }
         }
-        if (!$lockoutEnabled && pa_login_is_throttled($throttleKey, 5, 900)) {
+        if ($locked) {
+            header('Retry-After: 900');
             jsonError('Too many unsuccessful login attempts. Please wait 15 minutes before trying again.', 429);
             break;
         }
 
-        $respondInvalidLogin = static function () use ($pdo, $lockoutEnabled, $identifierHash, $ipHash, $throttleKey): void {
+        $respondInvalidLogin = static function () use ($pdo, $lockoutEnabled, $loginKeys, $throttleKeys): void {
+            $attempts = [];
             if ($lockoutEnabled) {
-                $attempt = pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
+                foreach ($loginKeys as [$identifierHash, $ipHash]) {
+                    $attempts[] = pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
+                }
             } else {
-                pa_login_throttle($throttleKey, 5, 900);
-                $attempt = ['failed_attempts' => pa_login_throttle_count($throttleKey), 'locked' => false];
+                foreach ($throttleKeys as $throttleKey) {
+                    pa_login_throttle($throttleKey, 5, 900);
+                }
+                $attempts[] = ['failed_attempts' => max(array_map(
+                    static fn(string $key): int => pa_login_throttle_count($key),
+                    array_values($throttleKeys)
+                )),
+                    'locked' => false];
             }
-            $locked = (bool) $attempt['locked'];
-            $remaining = max(0, 5 - (int) $attempt['failed_attempts']);
+            $failedAttempts = max(array_map(static fn(array $attempt): int => (int) ($attempt['failed_attempts'] ?? 0), $attempts));
+            $locked = (bool) array_filter($attempts, static fn(array $attempt): bool => (bool) ($attempt['locked'] ?? false));
+            $remaining = max(0, 5 - $failedAttempts);
             $message = $locked
                 ? 'Too many unsuccessful login attempts. Your account is locked for 15 minutes.'
                 : 'Invalid username/email or password. ' . $remaining . ' attempts remaining before a 15-minute lockout.';
+            if ($locked) {
+                header('Retry-After: 900');
+            }
             jsonResponse([
                 'success' => false,
                 'message' => $message,
@@ -606,19 +642,7 @@ switch ($action) {
             $respondInvalidLogin();
         }
 
-        // Accept VETERINARY and SHELTER interchangeably at login so both
-        // legacy SHELTER accounts and new VETERINARY accounts can use the
-        // same "Veterinary" toggle.
         $userRole = strtoupper($user['role']);
-        $normalizedInput = $roleInput;
-        if (in_array($roleInput, ['SHELTER', 'VETERINARY'], true) && in_array($userRole, ['SHELTER', 'VETERINARY'], true)) {
-            $normalizedInput = $userRole;
-        }
-
-        if ($userRole !== $normalizedInput) {
-            jsonError('Incorrect role selection.');
-            break;
-        }
 
         // Veterinary/shelter accounts sign in only after admin approval
         // (sql/vet_approval.sql adds the approval_status column).
@@ -648,9 +672,11 @@ switch ($action) {
         /* ── end email verification gate ──────────────────────────────── */
 
         if ($lockoutEnabled) {
-            pa_auth_clear_login_failures($pdo, $identifierHash, $ipHash);
+            pa_auth_clear_login_failures($pdo, array_values($loginKeys));
         } else {
-            pa_login_throttle_clear($throttleKey);
+            foreach ($throttleKeys as $throttleKey) {
+                pa_login_throttle_clear($throttleKey);
+            }
         }
         session_regenerate_id(true);
         $_SESSION['user_id']  = $user['user_id'];
@@ -678,10 +704,8 @@ switch ($action) {
         $email         = strtolower(trim($_POST['email'] ?? ''));
         $password      = $_POST['password'] ?? '';
         $confirm       = $_POST['confirm_password'] ?? '';
-        $role          = strtoupper(trim($_POST['role'] ?? 'ADOPTER'));
+        $role          = 'ADOPTER';
         $privacyAccept = ($_POST['privacy_accepted'] ?? '0') === '1';
-
-        $allowedRoles = ['ADOPTER', 'SHELTER', 'VETERINARY'];
 
         if (!$privacyAccept) {
             jsonError('You must accept the privacy policy to create an account.');
@@ -707,11 +731,6 @@ switch ($action) {
 
         if ($password !== $confirm) {
             jsonError('Passwords do not match.');
-            break;
-        }
-
-        if (!in_array($role, $allowedRoles, true)) {
-            jsonError('Invalid role selection.');
             break;
         }
 
@@ -827,8 +846,17 @@ switch ($action) {
             break;
         }
 
-        $verifyThrottleKey = 'email_verify:' . $email . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-        if (!pa_login_throttle($verifyThrottleKey, 8, 900)) {
+        $clientIp = pa_client_ip();
+        $verifyKeys = pa_auth_login_key('email_verify:' . $email, $clientIp);
+        $verifyLocked = false;
+        foreach ($verifyKeys as [$identifierHash, $ipHash]) {
+            if (pa_auth_is_login_locked($pdo, $identifierHash, $ipHash)) {
+                $verifyLocked = true;
+                break;
+            }
+        }
+        if ($verifyLocked) {
+            header('Retry-After: 900');
             jsonError('Too many verification attempts. Request a new code and wait 15 minutes.', 429);
             break;
         }
@@ -836,6 +864,13 @@ switch ($action) {
         $db = Database::getInstance();
         $user = $db->fetch('SELECT * FROM users WHERE email = ? AND is_active = 1 LIMIT 1', [$email]);
         if (!$user) {
+            foreach ($verifyKeys as [$identifierHash, $ipHash]) {
+                $attempt = pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
+                if (!empty($attempt['locked'])) {
+                    header('Retry-After: 900');
+                    jsonError('Too many verification attempts. Request a new code and wait 15 minutes.', 429);
+                }
+            }
             jsonError('Invalid email or verification code.');
             break;
         }
@@ -877,13 +912,20 @@ switch ($action) {
             break;
         }
         if (!$matchedVerify) {
+            foreach ($verifyKeys as [$identifierHash, $ipHash]) {
+                $attempt = pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
+                if (!empty($attempt['locked'])) {
+                    header('Retry-After: 900');
+                    jsonError('Too many verification attempts. Request a new code and wait 15 minutes.', 429);
+                }
+            }
             jsonError('Invalid verification code.');
             break;
         }
 
         $db->execute('UPDATE users SET email_verified_at = NOW() WHERE user_id = ?', [$user['user_id']]);
         $db->execute('UPDATE email_verification_otps SET used_at = NOW() WHERE email = ? AND used_at IS NULL', [$email]);
-        pa_login_throttle_clear($verifyThrottleKey);
+        pa_auth_clear_login_failures($pdo, array_values($verifyKeys));
 
         $userRole = strtoupper((string) ($user['role'] ?? 'ADOPTER'));
         log_action((int) $user['user_id'], 'email_verified', 'Email address verified', $userRole, (string) ($user['username'] ?? ''));
@@ -989,7 +1031,16 @@ switch ($action) {
         }
 
         $email = strtolower(trim($_POST['email'] ?? ''));
-        $otpThrottleKey = 'otp_request:' . $email . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        $clientIp = pa_client_ip();
+        $otpThrottleKey = 'otp_request:' . $email . ':' . $clientIp;
+        $resetRequestKeys = pa_auth_login_key('reset_request:' . $email, $clientIp);
+        foreach ($resetRequestKeys as [$identifierHash, $ipHash]) {
+            if (pa_auth_is_login_locked($pdo, $identifierHash, $ipHash)) {
+                header('Retry-After: 900');
+                jsonError('Too many OTP requests. Please wait 15 minutes and try again.', 429);
+                break;
+            }
+        }
         if (!pa_login_throttle($otpThrottleKey, 3, 600)) {
             jsonError('Too many OTP requests. Please wait 10 minutes and try again.', 429);
             break;
@@ -1004,20 +1055,36 @@ switch ($action) {
             "SELECT COUNT(*) AS c FROM password_reset_otps WHERE email = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 10 MINUTE)",
             [$email]
         );
-        $requestIp = $_SERVER['REMOTE_ADDR'] ?? '';
+        $requestIp = $clientIp;
         $recentByIp = $db->fetch(
             "SELECT COUNT(*) AS c FROM password_reset_otps WHERE request_ip = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 10 MINUTE)",
             [$requestIp]
         );
         if ((int)($recentByEmail['c'] ?? 0) >= 3 || ($requestIp !== '' && (int)($recentByIp['c'] ?? 0) >= 10)) {
-            jsonError('Too many OTP requests. Please wait a few minutes and try again.');
+            header('Retry-After: 600');
+            jsonError('Too many OTP requests. Please wait a few minutes and try again.', 429);
             break;
         }
 
         $user = $db->fetch('SELECT user_id, username, email, role FROM users WHERE email = ? AND is_active = 1 LIMIT 1', [$email]);
         if (!$user) {
+            foreach ($resetRequestKeys as [$identifierHash, $ipHash]) {
+                $attempt = pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
+                if (!empty($attempt['locked'])) {
+                    header('Retry-After: 900');
+                    jsonError('Too many OTP requests. Please wait 15 minutes and try again.', 429);
+                }
+            }
             jsonSuccess([], 'If that email exists, an OTP has been sent.');
             break;
+        }
+
+        foreach ($resetRequestKeys as [$identifierHash, $ipHash]) {
+            $attempt = pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
+            if (!empty($attempt['locked'])) {
+                header('Retry-After: 900');
+                jsonError('Too many OTP requests. Please wait 15 minutes and try again.', 429);
+            }
         }
 
         $otp = (string) random_int(100000, 999999);
@@ -1074,8 +1141,17 @@ switch ($action) {
             break;
         }
 
-        $otpThrottleKey = 'otp_verify:' . $email . ':' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-        if (!pa_login_throttle($otpThrottleKey, 8, 900)) {
+        $clientIp = pa_client_ip();
+        $otpKeys = pa_auth_login_key('otp_verify:' . $email, $clientIp);
+        $otpLocked = false;
+        foreach ($otpKeys as [$identifierHash, $ipHash]) {
+            if (pa_auth_is_login_locked($pdo, $identifierHash, $ipHash)) {
+                $otpLocked = true;
+                break;
+            }
+        }
+        if ($otpLocked) {
+            header('Retry-After: 900');
             jsonError('Too many OTP attempts. Request a new OTP and wait 15 minutes.', 429);
             break;
         }
@@ -1094,6 +1170,13 @@ switch ($action) {
         $db = Database::getInstance();
         $user = $db->fetch('SELECT user_id, username, role FROM users WHERE email = ? LIMIT 1', [$email]);
         if (!$user) {
+            foreach ($otpKeys as [$identifierHash, $ipHash]) {
+                $attempt = pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
+                if (!empty($attempt['locked'])) {
+                    header('Retry-After: 900');
+                    jsonError('Too many OTP attempts. Request a new OTP and wait 15 minutes.', 429);
+                }
+            }
             jsonError('Invalid email or OTP.');
             break;
         }
@@ -1132,6 +1215,13 @@ switch ($action) {
         }
 
         if (!$matchedReset) {
+            foreach ($otpKeys as [$identifierHash, $ipHash]) {
+                $attempt = pa_auth_record_login_failure($pdo, $identifierHash, $ipHash);
+                if (!empty($attempt['locked'])) {
+                    header('Retry-After: 900');
+                    jsonError('Too many OTP attempts. Request a new OTP and wait 15 minutes.', 429);
+                }
+            }
             jsonError('Invalid OTP.');
             break;
         }
@@ -1140,6 +1230,7 @@ switch ($action) {
         try {
             $db->execute('UPDATE users SET password_hash = ?, is_active = 1 WHERE user_id = ?', [$hash, $user['user_id']]);
             $db->execute('UPDATE password_reset_otps SET used_at = NOW() WHERE email = ? AND used_at IS NULL', [$email]);
+            pa_auth_clear_login_failures($pdo, array_values($otpKeys));
             log_action((int)$user['user_id'], 'reset_password', 'Password reset via OTP', strtoupper((string)$user['role'] ?? 'ADOPTER'), (string)$user['username']);
             jsonSuccess([], 'Password reset successful. You can now sign in.');
         } catch (Throwable $e) {

@@ -1,4 +1,13 @@
 <?php
+if (!isset($GLOBALS['pa_request_started_at'])) {
+    $GLOBALS['pa_request_started_at'] = microtime(true);
+}
+if (!function_exists('pa_timing_mark')) {
+    function pa_timing_mark(string $name): void {
+        $GLOBALS['pa_timing_marks'][$name] = microtime(true);
+    }
+}
+pa_timing_mark('database_config_start');
 /**
  * PawAdopt — database configuration.
  *
@@ -64,6 +73,7 @@ define('UPLOAD_PATH', rtrim((string) $pa_env('UPLOAD_PATH', __DIR__ . '/../uploa
 define('UPLOAD_URL', APP_URL . '/uploads/');
 
 define('APP_ENV', (string) $pa_env('APP_ENV', 'production'));
+pa_timing_mark('database_config_complete');
 
 class Database {
     private static $instance = null;
@@ -85,14 +95,17 @@ class Database {
             // Timeouts so a dead database fails fast instead of hanging requests.
             PDO::ATTR_TIMEOUT            => 5,
         ];
+        pa_timing_mark('db_connect_start');
         try {
             $this->pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
         } catch (PDOException $e) {
+            pa_timing_mark('db_connect_complete');
             // Log internally (server logs only) — return a generic error to clients.
             error_log('PawAdopt database connection failed: ' . $e->getMessage());
             http_response_code(500);
             die(json_encode(['error' => 'Database connection failed. Check your DB_* configuration and that the database server is reachable.']));
         }
+        pa_timing_mark('db_connect_complete');
     }
 
     public static function getInstance(): Database {

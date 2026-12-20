@@ -23,8 +23,8 @@ services:
     dockerContext: .
     plan: free
     region: oregon
-    # Render verifies the deploy before shifting traffic. health.php returns
-    # 200 only when the database accepts a query.
+    # Render verifies the deploy before shifting traffic. health.php is a
+    # lightweight PHP process check and does not open the database.
     healthCheckPath: /health.php
     envVars:
       - key: APP_ENV

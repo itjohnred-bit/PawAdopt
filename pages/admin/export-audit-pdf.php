@@ -9,17 +9,11 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 header('Cache-Control: post-check=0, pre-check=0', false);
 header('Pragma: no-cache');
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-if (!isset($_SESSION['user']) || strtoupper($_SESSION['user']['role'] ?? '') !== 'ADMIN') {
-    http_response_code(403);
-    die('Access denied. Admin privileges required.');
-}
+require_once __DIR__ . '/../../includes/functions.php';
+startSession();
+requireRole('ADMIN');
 
 require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../includes/functions_audit.php';
 
 $pdo = $pdo ?? $conn ?? Database::getInstance()->getConnection();

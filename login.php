@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/config/database.php';
 startSession();
+$csrfToken = generateCsrfToken();
 
 if (isLoggedIn()) {
     $user = getCurrentUser();
@@ -121,6 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pawbo
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <title>PAWAdopt – Find Your Forever Friend</title>
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/auth.css">
     <link rel="stylesheet" href="assets/css/dark-mode.css">
@@ -149,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pawbo
         <!-- ── LOGIN PANEL ── -->
         <div class="auth-panel active" id="loginPanel">
             <div class="auth-logo">
-                <img src="assets/images/Paw-Adopt Logo.png" alt="Paw-Adopt Logo">
+                <img src="assets/images/Paw-Adopt Logo.webp" alt="Paw-Adopt Logo">
             </div>
 
             <?php if ($urlError === 'unauthorized'): ?>
@@ -169,6 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pawbo
 
             <form id="loginForm" autocomplete="on" style="width:100%;display:flex;flex-direction:column;align-items:center;">
                 <input type="hidden" name="role" id="loginRole" value="ADOPTER">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 
                 <div class="auth-input-group">
                     <i class="fas fa-user auth-input-icon"></i>
@@ -209,6 +212,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pawbo
 
             <form id="registerForm" novalidate style="width:100%;display:flex;flex-direction:column;align-items:center;">
                 <input type="hidden" name="role" id="registerRole" value="ADOPTER">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <!-- Server should also log this; the form is rejected if it isn't "1" -->
                 <input type="hidden" name="privacy_accepted" id="privacyAcceptedField" value="0">
 
@@ -273,6 +277,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pawbo
                 Enter the 6-digit code sent to your email. You cannot access your account until verification is complete.
             </p>
             <form id="verifyForm" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="auth-input-group">
                     <i class="fas fa-envelope auth-input-icon"></i>
                     <input type="email" name="email" id="verifyEmail" class="auth-input" placeholder="Email address" required>
@@ -297,6 +302,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pawbo
             <div class="auth-logo-label">Reset Password</div>
             <p style="text-align:center;color:#6b7280;margin-bottom:20px;font-size:.9rem;">Enter your email, receive a 6-digit OTP, then create a new password.</p>
             <form id="forgotForm" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="auth-input-group">
                     <i class="fas fa-envelope auth-input-icon"></i>
                     <input type="email" name="email" id="forgotEmail" class="auth-input" placeholder="Your email address" required>
@@ -737,6 +743,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function postForm(url, formData) {
     try {
+        if (!formData.has('csrf_token')) {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+            if (csrfToken) formData.set('csrf_token', csrfToken);
+        }
         const res = await fetch(url, { method: 'POST', body: formData });
         const bodyText = await res.text();
         try {
@@ -822,12 +832,12 @@ body.pa-bot-dragging,body.pa-bot-dragging *{user-select:none!important;cursor:gr
 
 <div id="pawAssistant" role="complementary" aria-label="PawBot assistant">
     <button id="paLauncher" type="button" aria-label="Open Paw-Adopt Assistant">
-        <img src="<?= APP_URL ?>/assets/images/assistant.png" alt="Assistant">
+        <img src="<?= APP_URL ?>/assets/images/assistant.webp" alt="Assistant">
         <span class="pa-notif-dot"></span>
     </button>
     <div id="paWindow">
         <div class="pa-header">
-            <img src="<?= APP_URL ?>/assets/images/assistant.png" alt="PawBot">
+            <img src="<?= APP_URL ?>/assets/images/assistant.webp" alt="PawBot">
             <div class="pa-header-text">
                 <strong>PawBot</strong>
                 <span class="pa-status">🟢 Online — ask me anything!</span>
@@ -841,7 +851,6 @@ body.pa-bot-dragging,body.pa-bot-dragging *{user-select:none!important;cursor:gr
             <input type="text" id="paInput" placeholder="Ask about adoption, login, or support..." maxlength="240">
             <button type="submit" id="paSendBtn" aria-label="Send"><i class="fa-solid fa-paper-plane"></i></button>
         </form>
-        <div class="pa-note">Server-side Gemini setup required: add <strong>GEMINI_API_KEY</strong> to your server environment.</div>
     </div>
 </div>
 

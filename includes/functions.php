@@ -2,6 +2,39 @@
 require_once __DIR__ . '/../config/database.php';
 
 // ─── Shared HTTP hardening ─────────────────────────────────────────
+function pa_emit_server_timing(): void {
+    if (headers_sent()) return;
+
+    $startedAt = (float) ($GLOBALS['pa_request_started_at'] ?? microtime(true));
+    $marks = $GLOBALS['pa_timing_marks'] ?? [];
+    $metrics = [
+        'app;dur=' . round((microtime(true) - $startedAt) * 1000, 2),
+    ];
+
+    $cumulative = [
+        'database_config' => 'database_config_complete',
+        'functions_include' => 'functions_include_complete',
+        'session' => 'session_complete',
+    ];
+    foreach ($cumulative as $name => $mark) {
+        if (isset($marks[$mark])) {
+            $metrics[] = $name . ';dur=' . round(($marks[$mark] - $startedAt) * 1000, 2);
+        }
+    }
+
+    $durations = [
+        'db_connect' => ['db_connect_start', 'db_connect_complete'],
+        'landing_query' => ['landing_query_start', 'landing_query_complete'],
+    ];
+    foreach ($durations as $name => [$startMark, $completeMark]) {
+        if (isset($marks[$startMark], $marks[$completeMark])) {
+            $metrics[] = $name . ';dur=' . round(($marks[$completeMark] - $marks[$startMark]) * 1000, 2);
+        }
+    }
+
+    header('Server-Timing: ' . implode(', ', $metrics));
+}
+
 function pa_security_headers(): void {
     if (headers_sent()) return;
     header('X-Content-Type-Options: nosniff');
@@ -9,6 +42,8 @@ function pa_security_headers(): void {
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header('Cross-Origin-Opener-Policy: same-origin');
+    pa_emit_server_timing();
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://pagead2.googlesyndication.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
     if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')) {
         header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
     }
@@ -23,6 +58,14 @@ function pa_same_origin(): bool {
         $parts = parse_url($url);
         if (isset($parts['host']) && strcasecmp($parts['host'], $host) === 0) return true;
     }
+
+    function pa_client_ip(): string {
+        $ip = (string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '');
+        if (filter_var($ip, FILTER_VALIDATE_IP)) {
+            return $ip;
+        }
+        return 'unknown';
+    }
     return false;
 }
 
@@ -30,11 +73,13 @@ function pa_require_csrf(): void {
     if (!in_array(strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['POST', 'PUT', 'PATCH', 'DELETE'], true)) return;
     if (!pa_same_origin() && !empty($_SERVER['HTTP_ORIGIN'])) {
         jsonError('Cross-origin request denied.', 403);
+        exit;
     }
     $token = (string) ($_POST['csrf_token'] ?? $_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
     $legacyToken = (string) ($_SESSION['csrf'] ?? '');
     if ($token === '' || (!verifyCsrfToken($token) && ($legacyToken === '' || !hash_equals($legacyToken, $token)))) {
         jsonError('Invalid CSRF token. Refresh the page and try again.', 403);
+        exit;
     }
 }
 
@@ -100,7 +145,28 @@ function isLoggedIn(): bool {
 
 function getCurrentUser(): ?array {
     if (!isLoggedIn()) return null;
-    return $_SESSION['user'] ?? null;
+
+    $userId = (int) $_SESSION['user_id'];
+    $dbUser = Database::getInstance()->fetch(
+        'SELECT user_id, username, email, role, is_active FROM users WHERE user_id = ? AND is_active = 1',
+        [$userId]
+    );
+
+    if (!$dbUser) {
+        $_SESSION = [];
+        return null;
+    }
+
+    $role = strtoupper((string) $dbUser['role']);
+    $_SESSION['role'] = $role;
+    $_SESSION['user'] = [
+        'user_id'  => (int) $dbUser['user_id'],
+        'username' => (string) $dbUser['username'],
+        'email'    => (string) ($dbUser['email'] ?? ''),
+        'role'     => $role,
+    ];
+
+    return $_SESSION['user'];
 }
 
 function requireLogin(): void {

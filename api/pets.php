@@ -2,7 +2,9 @@
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../config/database.php';
 startSession();
-requireLogin();
+if (!isLoggedIn()) {
+    jsonError('Authentication required.', 401);
+}
 
 $db     = Database::getInstance();
 $action = $_GET['action'] ?? $_POST['action'] ?? '';

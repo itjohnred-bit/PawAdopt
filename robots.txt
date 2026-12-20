@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /login.php
+Disallow: /api/
+Disallow: /pages/admin/
+Disallow: /pages/adopter/
+Disallow: /pages/shelter/

@@ -10,6 +10,10 @@ $action = $_GET['action'] ?? $_POST['action'] ?? '';
 $user   = getCurrentUser();
 $db     = Database::getInstance();
 
+if (!$user) {
+    jsonError('Please log in.', 401);
+}
+
 switch ($action) {
 
     case 'submit':

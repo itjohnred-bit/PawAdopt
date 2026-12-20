@@ -107,12 +107,12 @@ body.pa-restyle .modal-body{overflow-y:auto;overscroll-behavior:contain;}
 
 <div id="pawAssistant" role="complementary" aria-label="PawBot assistant">
     <button id="paLauncher" type="button" aria-label="Open Paw-Adopt Assistant">
-        <img src="<?= APP_URL ?>/assets/images/assistant.png" alt="PawBot">
+        <img src="<?= APP_URL ?>/assets/images/assistant.webp" alt="PawBot">
         <span class="pa-notif-dot"></span>
     </button>
     <div id="paWindow" aria-live="polite">
         <div class="pa-header">
-            <img src="<?= APP_URL ?>/assets/images/assistant.png" alt="PawBot">
+            <img src="<?= APP_URL ?>/assets/images/assistant.webp" alt="PawBot">
             <div class="pa-header-text"><strong>PawBot</strong><span class="pa-status">🟢 Online</span><span class="pa-badge">PawAdopt assistant</span></div>
             <button id="paClose" type="button" aria-label="Close PawBot">✕</button>
         </div>

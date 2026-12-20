@@ -1,6 +1,5 @@
 <?php
 
-
 header('Content-Type: application/json');
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -17,17 +16,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
-// Start session
-session_start();
-
-if (!isset($_SESSION['user']) || strtoupper($_SESSION['user']['role'] ?? '') !== 'ADMIN') {
-    http_response_code(403);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Unauthorized access. Admin privileges required.'
-    ]);
-    exit;
-}
+require_once __DIR__ . '/../includes/functions.php';
+startSession();
+requireRole('ADMIN');
 
 // Include database and functions
 require_once __DIR__ . '/../config/database.php';
