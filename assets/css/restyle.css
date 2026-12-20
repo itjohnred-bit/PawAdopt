@@ -757,6 +757,31 @@ body.pa-restyle.theme-deep {
     background-image: linear-gradient(180deg, #0E3F36 0%, #134E43 45%, #1B6353 100%);
     background-size: auto, 24px 24px;
 }
+
+body.pa-restyle.theme-deep.pa-role-adopter {
+    background-color: #235C51;
+    background-image: linear-gradient(160deg, #3C9281 0%, #235C51 100%);
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-attachment: fixed;
+}
+
+/* Landing-page paw watermark for the adopter dashboard canvas */
+body.pa-restyle.theme-deep.pa-role-adopter:not(.has-bg-image)::before {
+    content: "\f1b0";
+    position: fixed;
+    top: 15%;
+    right: 5%;
+    z-index: 0;
+    color: rgba(255, 255, 255, 0.07);
+    font-family: "Font Awesome 6 Free";
+    font-size: 170px;
+    font-weight: 900;
+    line-height: 1;
+    pointer-events: none;
+    transform: rotate(-18deg);
+}
 body.pa-restyle.theme-mint {
     background-image: linear-gradient(180deg, #DFF0EA 0%, #E8F5F1 50%, #F2FAF6 100%);
 }
