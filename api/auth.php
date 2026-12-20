@@ -386,7 +386,7 @@ if (!function_exists('pa_send_mailjet_mail')) {
         $statusCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
         curl_close($curl);
 
-        error_log('MJ HTTP=' . $statusCode . ' curl_error=' . $curlError, 0);
+        error_log('MJ HTTP=' . $statusCode . ' curl_error=' . $curlError . ' response=' . $response, 0);
 
         if ($response === false || $curlError !== '') {
             throw new RuntimeException('Mailjet request failed: ' . $curlError);
