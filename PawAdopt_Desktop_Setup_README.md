@@ -108,7 +108,7 @@ To run it locally on the new computer:
    `sql/pawadopt.sql` → the other `sql/*.sql` feature files →
    `sql/security_hardening.sql` → `sql/ui_customization.sql`.
 4. **Set your secrets (no code edits needed):** copy `.env.example` to `.env` inside the
-   `PawAdopt` folder and fill in `GEMINI_API_KEY` and `SMTP_PASSWORD` (and DB values if
+   `PawAdopt` folder and fill in `GEMINI_API_KEY` and `MJ_APIKEY_PRIVATE` (and DB values if
    they differ from the defaults). Local defaults (`127.0.0.1:3307`, `root`, empty
    password) work out of the box with XAMPP.
 5. **Open** `http://localhost:8080/PawAdopt/` (or `http://localhost/PawAdopt/` depending
@@ -129,7 +129,7 @@ To run it locally on the new computer:
 | Windows SmartScreen warns about the zip | It only flags large downloads from the web. Click **More info → Run anyway** — you downloaded it yourself from your own account. |
 | DOCX opens as gibberish in Notepad | Right-click → **Open with** → Word / LibreOffice / browser; `.docx` needs a word processor. |
 | Blank page at `localhost/PawAdopt` | Apache/MySQL not started in XAMPP, wrong port, or the database wasn't imported (see step 5 above). |
-| Chat assistant or OTP e-mail doesn't work | `GEMINI_API_KEY` / `SMTP_PASSWORD` are not set — copy `.env.example` to `.env` and fill them in (see the Deployment Guide). |
+| Chat assistant or OTP e-mail doesn't work | `GEMINI_API_KEY` / `MJ_APIKEY_PRIVATE` are not set — copy `.env.example` to `.env` and fill them in (see the Deployment Guide). |
 | Uploaded pet photos disappear after redeploy | On Render, attach a persistent disk at `/opt/render/project/uploads` (Deployment Guide §2). |
 | Antivirus quarantines the extracted folder | The build is plain PHP source — restore it and add an exclusion; it contains no executables. |
 
@@ -140,7 +140,7 @@ To run it locally on the new computer:
 - [ ] Downloaded all 4 files (links in section 1)
 - [ ] Moved them to the **Desktop** (section 2/3 — Win: Cut/Paste · Mac: Cmd+C, Cmd+Opt+V · Linux: Ctrl+X/V)
 - [ ] Extracted `PawAdopt_Secured_1024.zip` (double-click or Extract All)
-- [ ] Read `PawAdopt_Security_Report.docx` and **rotated the two exposed keys** (Gemini + Gmail app-password)
+- [ ] Read `PawAdopt_Security_Report.docx` and **rotated the two exposed keys** (Gemini + Mailjet secret)
 - [ ] Checked `PawAdopt_Secrets_Inventory.xlsx` for the env-var names
 - [ ] Followed `PawAdopt_Deployment_Guide.docx` to deploy locally or to a host
 

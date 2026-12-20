@@ -4,8 +4,8 @@
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions_audit.php';
-if (file_exists(__DIR__ . '/../config/smtp.php')) {
-    require_once __DIR__ . '/../config/smtp.php';
+if (file_exists(__DIR__ . '/../config/mailjet.php')) {
+    require_once __DIR__ . '/../config/mailjet.php';
 }
 startSession();
 
@@ -332,123 +332,65 @@ if (!function_exists('pa_auth_issue_email_otp')) {
     }
 }
 
-if (!function_exists('pa_smtp_config')) {
-    function pa_smtp_config(): array
+if (!function_exists('pa_send_mailjet_mail')) {
+    function pa_send_mailjet_mail(string $toEmail, string $toName, string $subject, string $htmlBody, string $textBody = ''): bool
     {
-        return [
-            'host' => defined('SMTP_HOST') ? trim((string) SMTP_HOST) : '',
-            'port' => defined('SMTP_PORT') ? (int) SMTP_PORT : 587,
-            'encryption' => defined('SMTP_ENCRYPTION') ? strtolower(trim((string) SMTP_ENCRYPTION)) : 'tls',
-            'username' => defined('SMTP_USERNAME') ? trim((string) SMTP_USERNAME) : '',
-            'password' => defined('SMTP_PASSWORD') ? preg_replace('/\s+/', '', (string) SMTP_PASSWORD) : '',
-            'from_email' => defined('SMTP_FROM_EMAIL') ? trim((string) SMTP_FROM_EMAIL) : (defined('SMTP_USERNAME') ? trim((string) SMTP_USERNAME) : ''),
-            'from_name' => defined('SMTP_FROM_NAME') ? trim((string) SMTP_FROM_NAME) : 'PawAdopt',
+        $apiKey = defined('MJ_APIKEY_PUBLIC') ? trim((string) MJ_APIKEY_PUBLIC) : '';
+        $apiSecret = defined('MJ_APIKEY_PRIVATE') ? trim((string) MJ_APIKEY_PRIVATE) : '';
+        $fromEmail = defined('SENDER_EMAIL') ? trim((string) SENDER_EMAIL) : '';
+        $fromName = defined('SENDER_NAME') ? trim((string) SENDER_NAME) : 'PawAdopt';
+
+        if ($apiKey === '' || $apiSecret === '' || $fromEmail === '') {
+            throw new RuntimeException('Mailjet settings are incomplete.');
+        }
+        if (!function_exists('curl_init')) {
+            throw new RuntimeException('The PHP cURL extension is required for Mailjet.');
+        }
+
+        $payload = [
+            'Messages' => [[
+                'From' => ['Email' => $fromEmail, 'Name' => $fromName],
+                'To' => [['Email' => $toEmail, 'Name' => $toName]],
+                'Subject' => $subject,
+                'TextPart' => $textBody !== '' ? $textBody : trim(strip_tags(str_replace(['<br>', '<br/>', '<br />'], "\n", $htmlBody))),
+                'HTMLPart' => $htmlBody,
+            ]],
         ];
-    }
-}
 
-if (!function_exists('pa_smtp_read')) {
-    function pa_smtp_read($socket, array $expectedCodes): string
-    {
-        $response = '';
-        while (!feof($socket)) {
-            $line = fgets($socket, 515);
-            if ($line === false) {
-                break;
-            }
-            $response .= $line;
-            if (preg_match('/^(\d{3})([\s-])/', $line, $m) && $m[2] === ' ') {
-                $code = (int) $m[1];
-                if (!in_array($code, $expectedCodes, true)) {
-                    throw new RuntimeException('SMTP error: ' . trim($response));
-                }
-                return $response;
-            }
+        $jsonPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($jsonPayload === false) {
+            throw new RuntimeException('Unable to encode the Mailjet request.');
         }
 
-        throw new RuntimeException('SMTP response was incomplete.');
-    }
-}
-
-if (!function_exists('pa_smtp_cmd')) {
-    function pa_smtp_cmd($socket, string $command, array $expectedCodes): string
-    {
-        fwrite($socket, $command . "\r\n");
-        return pa_smtp_read($socket, $expectedCodes);
-    }
-}
-
-if (!function_exists('pa_send_smtp_mail')) {
-    function pa_send_smtp_mail(string $toEmail, string $toName, string $subject, string $htmlBody, string $textBody = ''): bool
-    {
-        $cfg = pa_smtp_config();
-
-        if ($cfg['host'] === '' || $cfg['username'] === '' || $cfg['password'] === '' || $cfg['from_email'] === '') {
-            throw new RuntimeException('SMTP settings are incomplete.');
-        }
-        if (!in_array($cfg['encryption'], ['tls', 'ssl', 'none'], true) || $cfg['port'] < 1 || $cfg['port'] > 65535) {
-            throw new RuntimeException('SMTP encryption or port configuration is invalid.');
+        $curl = curl_init('https://api.mailjet.com/v3.1/send');
+        if ($curl === false) {
+            throw new RuntimeException('Unable to initialize the Mailjet request.');
         }
 
-        $socket = stream_socket_client(
-            ($cfg['encryption'] === 'ssl' ? 'ssl://' : 'tcp://') . $cfg['host'] . ':' . $cfg['port'],
-            $errno,
-            $errstr,
-            20,
-            STREAM_CLIENT_CONNECT
-        );
-
-        if (!$socket) {
-            throw new RuntimeException('SMTP connection failed: ' . $errstr);
+        if (!curl_setopt_array($curl, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $jsonPayload,
+            CURLOPT_USERPWD => $apiKey . ':' . $apiSecret,
+            CURLOPT_HTTPAUTH => CURLAUTH_BASIC,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json'],
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 15,
+        ])) {
+            curl_close($curl);
+            throw new RuntimeException('Unable to configure the Mailjet request.');
         }
 
-        stream_set_timeout($socket, 20);
+        $response = curl_exec($curl);
+        $curlError = curl_error($curl);
+        $statusCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
 
-        try {
-            pa_smtp_read($socket, [220]);
-            pa_smtp_cmd($socket, 'EHLO pawadopt.local', [250]);
-
-            if ($cfg['encryption'] === 'tls') {
-                pa_smtp_cmd($socket, 'STARTTLS', [220]);
-                if (!stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
-                    throw new RuntimeException('Unable to enable TLS encryption.');
-                }
-                pa_smtp_cmd($socket, 'EHLO pawadopt.local', [250]);
-            }
-
-            pa_smtp_cmd($socket, 'AUTH LOGIN', [334]);
-            pa_smtp_cmd($socket, base64_encode($cfg['username']), [334]);
-            pa_smtp_cmd($socket, base64_encode($cfg['password']), [235]);
-            pa_smtp_cmd($socket, 'MAIL FROM: <' . $cfg['from_email'] . '>', [250]);
-            pa_smtp_cmd($socket, 'RCPT TO: <' . $toEmail . '>', [250, 251]);
-            pa_smtp_cmd($socket, 'DATA', [354]);
-
-            $boundary = 'pawadopt-' . bin2hex(random_bytes(8));
-            $subjectHeader = 'Subject: ' . $subject;
-            $headers = [
-                'From: ' . $cfg['from_name'] . ' <' . $cfg['from_email'] . '>',
-                'To: ' . ($toName !== '' ? $toName . ' <' . $toEmail . '>' : $toEmail),
-                $subjectHeader,
-                'MIME-Version: 1.0',
-                'Content-Type: multipart/alternative; boundary="' . $boundary . '"',
-            ];
-
-            $textBody = $textBody !== '' ? $textBody : trim(strip_tags(str_replace(['<br>', '<br/>', '<br />'], "\n", $htmlBody)));
-            $message = implode("\r\n", $headers) . "\r\n\r\n"
-                . '--' . $boundary . "\r\n"
-                . "Content-Type: text/plain; charset=UTF-8\r\n\r\n"
-                . $textBody . "\r\n"
-                . '--' . $boundary . "\r\n"
-                . "Content-Type: text/html; charset=UTF-8\r\n\r\n"
-                . $htmlBody . "\r\n"
-                . '--' . $boundary . "--\r\n";
-
-            $message = preg_replace("/(?m)^\./", '..', $message);
-            fwrite($socket, $message . "\r\n.\r\n");
-            pa_smtp_read($socket, [250]);
-            pa_smtp_cmd($socket, 'QUIT', [221]);
-        } finally {
-            fclose($socket);
+        if ($response === false || $curlError !== '') {
+            throw new RuntimeException('Mailjet request failed: ' . $curlError);
+        }
+        if ($statusCode !== 200) {
+            throw new RuntimeException('Mailjet rejected the request (HTTP ' . $statusCode . ').');
         }
 
         return true;
@@ -469,7 +411,7 @@ if (!function_exists('pa_send_reset_otp_email')) {
             . '</div>';
         $text = "PawAdopt Password Reset\n\nHello {$username},\n\nUse this OTP to reset your password: {$otp}\nThis OTP expires in 10 minutes.\n\nIf you did not request this, ignore this email.";
 
-        return pa_send_smtp_mail($toEmail, $username, $subject, $html, $text);
+        return pa_send_mailjet_mail($toEmail, $username, $subject, $html, $text);
     }
 }
 
@@ -487,7 +429,7 @@ if (!function_exists('pa_send_verification_otp_email')) {
             . '</div>';
         $text = "PawAdopt Email Verification\n\nHello {$username},\n\nYour verification code: {$otp}\nThis code expires in 10 minutes.\n\nIf you did not create this account, ignore this email.";
 
-        return pa_send_smtp_mail($toEmail, $username, $subject, $html, $text);
+        return pa_send_mailjet_mail($toEmail, $username, $subject, $html, $text);
     }
 }
 

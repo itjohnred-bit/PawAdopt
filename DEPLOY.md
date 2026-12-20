@@ -80,14 +80,11 @@ Render Dashboard → **pawadopt-web** → **Environment** → add:
 | `APP_ENV` | Optional | no | `production` (default) |
 | `UPLOAD_PATH` | Optional | no | `/var/www/html/uploads` when using a mounted disk |
 | `GEMINI_API_KEY` | For PawBot chat | **yes** | server-side only; rotate the previously exposed key |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_ENCRYPTION` | For e-mail | no | `smtp.gmail.com` / `587` / `tls` |
-| `SMTP_USERNAME` / `SMTP_PASSWORD` | For e-mail | **yes** | Gmail app-password; the old one was exposed — revoke it |
-| `SMTP_FROM_EMAIL` / `SMTP_FROM_NAME` | For e-mail | no | sender identity |
+| `MJ_APIKEY_PUBLIC` / `MJ_APIKEY_PRIVATE` | For e-mail | **yes** | Mailjet API key and secret |
+| `SENDER_EMAIL` / `SENDER_NAME` | For e-mail | no | verified Mailjet sender address and display name |
 
-**Render Free services cannot send outbound traffic on SMTP ports 25, 465, or
-587.** Configuring SMTP variables alone will therefore not deliver password
-reset emails on the Free plan. Use a host that permits outbound SMTP traffic,
-or upgrade to a Render plan that supports the required SMTP port.
+Mailjet uses HTTPS, so it does not require outbound SMTP ports. Add a verified
+sender address in Mailjet before sending transactional email.
 
 Full documented reference with purposes and required-flags: `.env.example`.
 
@@ -136,8 +133,8 @@ certificates) is **lost on every redeploy/restart**. Options:
 
 ## Security checklist before going live
 
-- [ ] Rotate the previously exposed Gemini key and Gmail app-password.
-- [ ] All `DB_*`, `GEMINI_API_KEY`, `SMTP_PASSWORD` set via the dashboard (never in code).
+- [ ] Rotate the previously exposed Gemini key and Mailjet secret.
+- [ ] All `DB_*`, `GEMINI_API_KEY`, `MJ_APIKEY_PRIVATE` set via the dashboard (never in code).
 - [ ] No real `.env` in Git or in the Docker image.
 - [ ] HTTPS active (Render provides it automatically).
 - [ ] Demo accounts from the original README given new passwords or deleted.
