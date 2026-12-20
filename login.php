@@ -265,6 +265,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pawbo
             </div>
         </div>
 
+        <!-- ── EMAIL VERIFICATION PANEL ── -->
+        <div class="auth-panel" id="verifyPanel">
+            <div class="auth-logo">✉️</div>
+            <div class="auth-logo-label">Verify Your Email</div>
+            <p style="text-align:center;color:#6b7280;margin-bottom:20px;font-size:.9rem;">
+                Enter the 6-digit code sent to your email. You cannot access your account until verification is complete.
+            </p>
+            <form id="verifyForm" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+                <div class="auth-input-group">
+                    <i class="fas fa-envelope auth-input-icon"></i>
+                    <input type="email" name="email" id="verifyEmail" class="auth-input" placeholder="Email address" required>
+                </div>
+                <div class="auth-input-group">
+                    <i class="fas fa-key auth-input-icon"></i>
+                    <input type="text" name="otp" id="verifyOtp" class="auth-input" placeholder="6-digit verification code"
+                           inputmode="numeric" maxlength="6" pattern="\d{6}" required>
+                </div>
+                <button type="submit" class="auth-submit-btn" id="verifyOtpBtn">Verify &amp; Continue</button>
+                <button type="button" class="auth-submit-btn" id="resendVerifyOtpBtn"
+                        style="margin-top:10px;background:#e5e7eb;color:#134e4a;">Resend Code</button>
+            </form>
+            <div class="auth-footer-links">
+                <a href="#" id="verifyBack">← Back to Sign In</a>
+            </div>
+        </div>
+
         <!-- ── FORGOT PASSWORD PANEL ── -->
         <div class="auth-panel" id="forgotPanel">
             <div class="auth-logo">🔑</div>
@@ -400,6 +426,7 @@ const API_BASE = window.location.origin + '/api/';
 document.addEventListener('DOMContentLoaded', () => {
     const loginPanel = document.getElementById('loginPanel');
     const registerPanel = document.getElementById('registerPanel');
+    const verifyPanel = document.getElementById('verifyPanel');
     const forgotPanel = document.getElementById('forgotPanel');
     const authLeft = document.querySelector('.auth-left');
 
@@ -450,10 +477,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function showPanel(panel) {
-        [loginPanel, registerPanel, forgotPanel].forEach(p => p?.classList.remove('active'));
+        [loginPanel, registerPanel, verifyPanel, forgotPanel].forEach(p => p?.classList.remove('active'));
         panel?.classList.add('active');
 
-        if (panel === registerPanel || panel === forgotPanel) {
+        if (panel === registerPanel || panel === verifyPanel || panel === forgotPanel) {
             authLeft?.classList.add('dark-mode');
         } else {
             authLeft?.classList.remove('dark-mode');
@@ -473,6 +500,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.pawAuthShowPanel = showPanel;
     window.pawAuthShowLogin = () => showPanel(loginPanel);
     window.pawAuthShowRegister = () => showPanel(registerPanel);
+    window.pawAuthShowVerify = () => showPanel(verifyPanel);
     window.pawAuthShowForgot = () => showPanel(forgotPanel);
 
     document.getElementById('goRegister')?.addEventListener('click', requestRegisterPanel);
@@ -488,8 +516,21 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         showPanel(loginPanel);
     });
+    document.getElementById('verifyBack')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        showPanel(loginPanel);
+    });
 
-    showPanel(loginPanel);
+    const urlParams = new URLSearchParams(window.location.search);
+    const verifyEmail = urlParams.get('email') || '';
+    if (urlParams.get('verify') === '1') {
+        const verifyEmailInput = document.getElementById('verifyEmail');
+        if (verifyEmailInput) verifyEmailInput.value = verifyEmail;
+        showPanel(verifyPanel);
+        setTimeout(() => document.getElementById('verifyOtp')?.focus(), 80);
+    } else {
+        showPanel(loginPanel);
+    }
 
     document.querySelectorAll('.role-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -533,6 +574,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (res.success) {
             showAlert(loginPanel, 'Logged in! Redirecting…', 'success');
             setTimeout(() => window.location.href = res.data.redirect, 800);
+        } else if (res.data?.needs_verification && res.data.redirect) {
+            window.location.href = res.data.redirect;
         } else {
             showAlert(loginPanel, res.message, 'error');
         }
@@ -567,6 +610,49 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             showAlert(registerPanel, res.message, 'error');
         }
+    });
+
+    const verifyForm = document.getElementById('verifyForm');
+    verifyForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearErrors();
+
+        const fd = new FormData(verifyForm);
+        const btn = document.getElementById('verifyOtpBtn');
+        btn.disabled = true;
+        btn.textContent = 'Verifying…';
+
+        const res = await postForm('api/auth.php?action=verify_email_otp', fd);
+        btn.disabled = false;
+        btn.textContent = 'Verify & Continue';
+
+        if (res.success) {
+            showAlert(verifyPanel, res.message, 'success');
+            setTimeout(() => window.location.href = res.data.redirect, 700);
+        } else {
+            showAlert(verifyPanel, res.message, 'error');
+        }
+    });
+
+    document.getElementById('resendVerifyOtpBtn')?.addEventListener('click', async () => {
+        clearErrors();
+        const email = document.getElementById('verifyEmail')?.value.trim() || '';
+        if (!email) {
+            showAlert(verifyPanel, 'Enter your email address first.', 'error');
+            return;
+        }
+
+        const btn = document.getElementById('resendVerifyOtpBtn');
+        btn.disabled = true;
+        btn.textContent = 'Sending…';
+
+        const fd = new FormData();
+        fd.set('email', email);
+        const res = await postForm('api/auth.php?action=resend_verification_otp', fd);
+
+        btn.disabled = false;
+        btn.textContent = 'Resend Code';
+        showAlert(verifyPanel, res.message, res.success ? 'success' : 'error');
     });
 
     const forgotForm = document.getElementById('forgotForm');

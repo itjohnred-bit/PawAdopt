@@ -713,6 +713,12 @@ switch ($action) {
             break;
         }
 
+        if (!pa_auth_ensure_email_verifications_table($pdo)
+            || !pa_auth_ensure_email_verified_column($pdo)) {
+            jsonError('Email verification is not available right now. Please try again later.');
+            break;
+        }
+
         $db = Database::getInstance();
         $exists = $db->fetch(
             'SELECT user_id FROM users WHERE username = ? OR email = ?',
@@ -763,71 +769,31 @@ switch ($action) {
             log_action($userId, 'privacy_consent', 'Accepted privacy policy at registration', $role, $username);
             log_action($userId, 'register', 'New account registered: ' . $username);
 
-            /* ── EMAIL VERIFICATION GATE (new) ────────────────────────────
-               No $_SESSION is created here. The adopter dashboard stays
-               locked by requireRole() until verify_email_otp succeeds.
-               If the storage can't be prepared we fall back to the old
-               behaviour rather than locking the user out. */
-            $verificationReady = pa_auth_ensure_email_verifications_table($pdo)
-                && pa_auth_ensure_email_verified_column($pdo);
-
-            if ($verificationReady) {
-                try {
-                    pa_auth_issue_email_otp($pdo, $userId, $email, $username, $role);
-                } catch (Throwable $mailError) {
-                    error_log('PawAdopt verification OTP send failed: ' . $mailError->getMessage());
-                    jsonSuccess(
-                        [
-                            'needs_verification' => true,
-                            'otp_sent'           => false,
-                            'email'              => $email,
-                            'redirect'           => APP_URL . '/login.php?verify=1&email=' . rawurlencode($email),
-                        ],
-                        'Account created, but we could not send the verification code. Tap "Resend code" to try again.'
-                    );
-                    break;
-                }
-
+            /* No session is created until verify_email_otp succeeds. */
+            try {
+                pa_auth_issue_email_otp($pdo, $userId, $email, $username, $role);
+            } catch (Throwable $mailError) {
+                error_log('PawAdopt verification OTP send failed: ' . $mailError->getMessage());
                 jsonSuccess(
                     [
                         'needs_verification' => true,
-                        'otp_sent'           => true,
+                        'otp_sent'           => false,
                         'email'              => $email,
                         'redirect'           => APP_URL . '/login.php?verify=1&email=' . rawurlencode($email),
                     ],
-                    'Account created! We sent a 6-digit verification code to ' . $email . '.'
-                );
-                break;
-            }
-            /* ── end email verification gate ───────────────────────────── */
-
-            // Fallback (verification storage unavailable)
-            session_regenerate_id(true);
-            $_SESSION['user_id']  = $userId;
-            $_SESSION['username'] = $username;
-            $_SESSION['role']     = $role;
-            $_SESSION['user']     = [
-                'user_id' => $userId,
-                'username' => $username,
-                'email' => $email,
-                'role' => $role,
-            ];
-
-            $roleDir = strtolower($role);
-            if ($roleDir === 'veterinary') $roleDir = 'shelter';
-
-            if ($needsApproval) {
-                // Pending veterinary accounts are NOT logged in until approved.
-                jsonSuccess(
-                    ['redirect' => APP_URL . '/login.php?pending=1', 'pending' => true],
-                    'Account created! Your veterinary account is now awaiting admin approval. You can sign in once an admin approves it.'
+                    'Account created, but we could not send the verification code. Tap "Resend code" to try again.'
                 );
                 break;
             }
 
             jsonSuccess(
-                ['redirect' => APP_URL . "/pages/{$roleDir}/dashboard.php"],
-                'Account created!'
+                [
+                    'needs_verification' => true,
+                    'otp_sent'           => true,
+                    'email'              => $email,
+                    'redirect'           => APP_URL . '/login.php?verify=1&email=' . rawurlencode($email),
+                ],
+                'Account created! We sent a 6-digit verification code to ' . $email . '.'
             );
         } catch (Exception $e) {
             jsonError('Registration failed.');
