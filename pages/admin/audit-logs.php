@@ -59,7 +59,11 @@ if (!function_exists('audit_action_label_fallback')) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Audit Logs | PAWAdopt Admin</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Pacifico&family=Alfa+Slab+One&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/dark-mode.css">
+    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/pawadopt-theme.css?v=1">
     <style>
         :root {
             --primary-color: #0d9488;
@@ -82,6 +86,32 @@ if (!function_exists('audit_action_label_fallback')) {
         }
 
         * { box-sizing: border-box; }
+        .pawadopt-logo {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 2px;
+            line-height: 1;
+            white-space: nowrap;
+        }
+        .pawadopt-logo .paw-word {
+            font-family: 'Pacifico', cursive;
+            color: #7c0f0f;
+            font-size: 1.55em;
+            transform: rotate(-4deg) translateY(2px);
+            display: inline-block;
+        }
+        .pawadopt-logo .adopt-word {
+            font-family: 'Alfa Slab One', 'Cooper Black', serif;
+            color: #0d5423;
+            font-size: 1.15em;
+            letter-spacing: .5px;
+        }
+        .pawadopt-logo i {
+            color: #0d5423;
+            font-size: .55em;
+            margin-left: 2px;
+            transform: translateY(-4px);
+        }
         body {
             margin: 0;
             font-family: 'Nunito', Arial, sans-serif;
@@ -402,11 +432,7 @@ if (!function_exists('audit_action_label_fallback')) {
     <div class="admin-shell">
         <aside class="sidebar">
             <div class="brand">
-                <div class="brand-mark"><i class="fas fa-paw"></i></div>
-                <div>
-                    <h1>Paw-Adopt</h1>
-                    <p>Admin controls</p>
-                </div>
+                <span class="pawadopt-logo" aria-label="Paw-Adopt"><span class="paw-word">Paw</span><span class="adopt-word">adopt</span><i class="fas fa-paw"></i></span>
             </div>
 
             <nav class="sidebar-nav">
