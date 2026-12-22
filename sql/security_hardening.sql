@@ -13,7 +13,7 @@
 ALTER TABLE adoption_applications
   ADD COLUMN IF NOT EXISTS is_active TINYINT(1)
     GENERATED ALWAYS AS (
-      CASE WHEN status IN ('PENDING','Submitted','Under Review','Approved')
+      CASE WHEN status IN ('PENDING','Submitted','Under Review','Validated','Approved')
            THEN 1 ELSE 0 END
     ) STORED;
 

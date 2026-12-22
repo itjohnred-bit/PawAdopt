@@ -31,7 +31,7 @@ $reportQueries = [
     ],
     'applications' => [
         "SELECT COUNT(*) AS total_apps,
-                SUM(status='Approved') AS approved_apps,
+                SUM(status IN ('Validated','Approved')) AS approved_apps,
                 SUM(status='Rejected') AS rejected_apps
          FROM adoption_applications",
         ['total_apps', 'approved_apps', 'rejected_apps'],

@@ -60,6 +60,7 @@ include __DIR__ . '/../../includes/header.php';
 
 function appStatusBadgeClass(string $status): string {
     return match ($status) {
+        'Validated'    => 'bg-success',
         'Approved'     => 'bg-success',
         'Rejected'     => 'bg-danger',
         'Under Review' => 'bg-warning text-dark',
@@ -140,7 +141,7 @@ function appStatusBadgeClass(string $status): string {
 
         <select name="status" class="form-control" onchange="this.form.submit()">
             <option value="">All Statuses</option>
-            <?php foreach (['Submitted', 'Under Review', 'Approved', 'Rejected', 'Cancelled'] as $s): ?>
+            <?php foreach (['Submitted', 'Under Review', 'Validated', 'Cancelled'] as $s): ?>
                 <option value="<?= $s ?>" <?= $statusFilter === $s ? 'selected' : '' ?>>
                     <?= $s ?>
                 </option>
@@ -169,7 +170,7 @@ function appStatusBadgeClass(string $status): string {
 
                 $highlighted = ($focusApp === (int)$app['application_id']);
                 $status     = (string)($app['status'] ?? 'Submitted');
-                $canReview   = !in_array($status, ['Approved', 'Rejected', 'Cancelled'], true);
+                $canReview   = !in_array($status, ['Validated', 'Approved', 'Rejected', 'Cancelled'], true);
                 $appId       = (int)($app['application_id'] ?? 0);
             ?>
             <div class="card <?= $highlighted ? 'highlight-card' : '' ?>"
@@ -248,19 +249,11 @@ function appStatusBadgeClass(string $status): string {
                                 <?php endif; ?>
 
                                 <button type="button"
-                                        data-action="approve"
+                                        data-action="validate"
                                         data-app-id="<?= $appId ?>"
                                         class="btn btn-success btn-sm js-review-action"
                                         style="cursor:pointer;">
-                                    ✅ Approve
-                                </button>
-
-                                <button type="button"
-                                        data-action="reject"
-                                        data-app-id="<?= $appId ?>"
-                                        class="btn btn-danger btn-sm js-review-action"
-                                        style="cursor:pointer;">
-                                    ❌ Reject
+                                    ✅ Validate
                                 </button>
                             <?php endif; ?>
                         </div>
@@ -418,9 +411,14 @@ function appStatusBadgeClass(string $status): string {
                         </section>
 
                         <section class="vd-status">
-                            <button class="vd-btn vd-btn--ghost" data-action="approve" data-app-id="<?= (int)$app['application_id'] ?>">Approve</button>
-                            <button class="vd-btn vd-btn--ghost" data-action="under-review" data-app-id="<?= (int)$app['application_id'] ?>">Under Review</button>
-                            <button class="vd-btn vd-btn--danger" data-action="reject" data-app-id="<?= (int)$app['application_id'] ?>">Reject</button>
+                            <?php if ($canReview): ?>
+                                <button class="vd-btn vd-btn--primary" data-action="validate" data-app-id="<?= (int)$app['application_id'] ?>">Validate</button>
+                                <?php if ($status === 'Under Review'): ?>
+                                    <span class="vd-btn vd-btn--ghost" aria-current="true">Under Review</span>
+                                <?php else: ?>
+                                    <button class="vd-btn vd-btn--ghost" data-action="under-review" data-app-id="<?= (int)$app['application_id'] ?>">Under Review</button>
+                                <?php endif; ?>
+                            <?php endif; ?>
                             <button class="vd-btn vd-btn--ghost" data-close>Close</button>
                         </section>
                     </div>
@@ -490,6 +488,7 @@ function appStatusBadgeClass(string $status): string {
 
     function badgeClassForStatus(status) {
         switch (status) {
+            case 'Validated':    return 'bg-success';
             case 'Approved':     return 'bg-success';
             case 'Rejected':     return 'bg-danger';
             case 'Under Review': return 'bg-warning text-dark';
@@ -568,7 +567,7 @@ function appStatusBadgeClass(string $status): string {
             }
         }
 
-        if (['Approved', 'Rejected', 'Cancelled'].includes(status)) {
+        if (['Validated', 'Approved', 'Rejected', 'Cancelled'].includes(status)) {
             actions.querySelectorAll('.js-review-action, .js-under-review-link, .js-under-review-label')
                 .forEach(el => el.remove());
         }
@@ -609,19 +608,11 @@ function appStatusBadgeClass(string $status): string {
         if (noteEl) noteEl.value = '';
         if (confirm) confirm.disabled = false;
 
-        if (status === 'Approved') {
-            title.textContent = '✅ Approve Application';
-            prompt.textContent = 'You are about to approve this adoption application.';
-            confirm.textContent = 'Approve Application';
-            confirm.classList.remove('btn-primary', 'btn-danger');
-            confirm.classList.add('btn-success');
-        } else {
-            title.textContent = '❌ Reject Application';
-            prompt.textContent = 'You are about to reject this adoption application.';
-            confirm.textContent = 'Reject Application';
-            confirm.classList.remove('btn-primary', 'btn-success');
-            confirm.classList.add('btn-danger');
-        }
+        title.textContent = '✅ Validate Application';
+        prompt.textContent = 'Mark this adoption application as validated?';
+        confirm.textContent = 'Validate Application';
+        confirm.classList.remove('btn-primary', 'btn-danger');
+        confirm.classList.add('btn-success');
 
         modal.show();
     }
@@ -713,14 +704,9 @@ function appStatusBadgeClass(string $status): string {
             markUnderReviewManually(appId);
             return;
         }
-        if (action === 'approve') {
+        if (action === 'validate') {
             event.preventDefault();
-            showReviewModal(appId, 'Approved');
-            return;
-        }
-        if (action === 'reject') {
-            event.preventDefault();
-            showReviewModal(appId, 'Rejected');
+            showReviewModal(appId, 'Validated');
             return;
         }
     });

@@ -255,7 +255,7 @@ switch ($action) {
             'available_pets'  => $db->fetch("SELECT COUNT(*) as c FROM pets WHERE status='Available'")['c'] ?? 0,
             'adopted_pets'    => $db->fetch("SELECT COUNT(*) as c FROM pets WHERE status='Adopted'")['c'] ?? 0,
             'total_apps'      => $db->fetch("SELECT COUNT(*) as c FROM adoption_applications")['c'] ?? 0,
-            'approved_apps'   => $db->fetch("SELECT COUNT(*) as c FROM adoption_applications WHERE status='Approved'")['c'] ?? 0,
+            'approved_apps'   => $db->fetch("SELECT COUNT(*) as c FROM adoption_applications WHERE status IN ('Validated','Approved')")['c'] ?? 0,
             'pending_verif'   => $db->fetch("SELECT COUNT(*) as c FROM shelter_verifications WHERE status='PENDING'")['c'] ?? 0,
         ];
 
@@ -270,7 +270,7 @@ switch ($action) {
         // Monthly adoptions
         $monthlyAdoptions = $db->fetchAll(
             "SELECT DATE_FORMAT(reviewed_at,'%b %Y') as month, COUNT(*) as count
-             FROM adoption_applications WHERE status='Approved' AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
+             FROM adoption_applications WHERE status IN ('Validated','Approved') AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
              GROUP BY DATE_FORMAT(reviewed_at,'%Y-%m')
              ORDER BY MIN(reviewed_at) ASC"
         );

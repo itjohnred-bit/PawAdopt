@@ -233,7 +233,7 @@ body.dark-mode .danger-pill{background:#3b2a10 !important;color:#fff7d6 !importa
             <?php
             $favCount = $db->fetch("SELECT COUNT(*) as c FROM favorites WHERE adopter_id = ?",[$user['user_id']])['c'] ?? 0;
             $appCount = $db->fetch("SELECT COUNT(*) as c FROM adoption_applications WHERE adopter_id = ?",[$user['user_id']])['c'] ?? 0;
-            $apvCount = $db->fetch("SELECT COUNT(*) as c FROM adoption_applications WHERE adopter_id = ? AND status='Approved'",[$user['user_id']])['c'] ?? 0;
+            $validatedCount = $db->fetch("SELECT COUNT(*) as c FROM adoption_applications WHERE adopter_id = ? AND status IN ('Validated','Approved')",[$user['user_id']])['c'] ?? 0;
             ?>
             <div style="display:flex;flex-direction:column;gap:10px">
                 <div style="display:flex;justify-content:space-between;padding:12px;background:var(--gray-bg);border-radius:10px">
@@ -243,7 +243,7 @@ body.dark-mode .danger-pill{background:#3b2a10 !important;color:#fff7d6 !importa
                     <span>📋 Applications</span><strong><?= $appCount ?></strong>
                 </div>
                 <div style="display:flex;justify-content:space-between;padding:12px;background:var(--gray-bg);border-radius:10px">
-                    <span>🎉 Approved</span><strong><?= $apvCount ?></strong>
+                    <span>🎉 Validated</span><strong><?= $validatedCount ?></strong>
                 </div>
             </div>
         </div>

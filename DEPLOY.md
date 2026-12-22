@@ -50,7 +50,8 @@ need host, port, database name, user, password):
    5. sql/account_deletion_requests.sql
    6. sql/user_prefs.sql                    (fixed to skip legacy table when absent)
    7. sql/security_hardening.sql            (ownership + duplicate-prevention indexes)
-   8. sql/ui_customization.sql              (per-user UI customization columns)
+   8. sql/adoption_validated_status.sql     (Under Review / Validated application status)
+   9. sql/ui_customization.sql              (per-user UI customization columns)
    ```
 
    All files are idempotent / safe to re-run. Migrations were validated on

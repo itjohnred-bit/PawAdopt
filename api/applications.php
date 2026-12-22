@@ -203,7 +203,7 @@ switch ($action) {
         $existing = $db->fetch(
             "SELECT application_id FROM adoption_applications
              WHERE adopter_id = ? AND pet_id = ?
-               AND status IN ('Submitted','Under Review','Approved')",
+               AND status IN ('Submitted','Under Review','Validated','Approved')",
             [$user['user_id'], $petId]
         );
         if ($existing) { jsonError('You already applied for this pet.'); exit; }
@@ -285,7 +285,7 @@ switch ($action) {
         $isAdmin = strtoupper($user['role']) === 'ADMIN';
         if (!$isOwner && !$isAdmin) { jsonError('Not authorized to cancel this application.'); exit; }
 
-        if (in_array($app['status'], ['Approved', 'Cancelled'])) {
+        if (in_array($app['status'], ['Validated', 'Approved', 'Cancelled'])) {
             jsonError('This application can no longer be cancelled.'); exit;
         }
 
@@ -351,7 +351,7 @@ switch ($action) {
         $status = $_POST['status'] ?? '';
         $note   = trim($_POST['decision_note'] ?? '');
 
-        $allowed = ['Under Review', 'Approved', 'Rejected'];
+        $allowed = ['Under Review', 'Validated'];
         if (!$appId) { jsonError('Application ID required.'); exit; }
         if (!in_array($status, $allowed, true)) { jsonError('Invalid status.'); exit; }
 
@@ -363,6 +363,10 @@ switch ($action) {
             [$appId]
         );
         if (!$app) { jsonError('Application not found.'); exit; }
+        if (in_array($app['status'], ['Validated', 'Approved', 'Rejected', 'Cancelled'], true)) {
+            jsonError('This application has already been resolved.', 409);
+            exit;
+        }
 
         $role      = strtoupper($user['role']);
         $isShelter = ($role === 'SHELTER' || $role === 'VETERINARY') && (int)$app['shelter_id'] === (int)$user['user_id'];
@@ -378,12 +382,12 @@ switch ($action) {
             [$status, $note, $appId]
         );
 
-        if ($status === 'Approved') {
+        if ($status === 'Validated') {
             $db->execute("UPDATE pets SET status = 'Pending' WHERE pet_id = ?", [$app['pet_id']]);
         }
 
         if (function_exists('createNotification')) {
-            $title = $status === 'Approved' ? '🎉 Application approved!' : ($status === 'Rejected' ? 'Application rejected' : 'Application under review');
+            $title = $status === 'Validated' ? '✅ Adoption application validated' : 'Application under review';
             $body  = $note ?: ('Your application has been updated to: ' . $status);
             createNotification($app['adopter_id'], 'APPLICATION_' . strtoupper(str_replace(' ', '_', $status)), $title, $body, APP_URL . '/pages/adopter/applications.php?focus=' . $appId);
         }

@@ -57,7 +57,7 @@ CREATE TABLE `adoption_applications` (
   `pet_id` int(11) NOT NULL,
   `shelter_id` int(11) NOT NULL,
   `adopter_id` int(11) NOT NULL,
-  `status` enum('PENDING','Submitted','Under Review','Approved','Rejected','Cancelled','Withdrawn') NOT NULL DEFAULT 'PENDING',
+  `status` enum('PENDING','Submitted','Under Review','Validated','Approved','Rejected','Cancelled','Withdrawn') NOT NULL DEFAULT 'PENDING',
   `submitted_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `reviewed_at` timestamp NULL DEFAULT NULL,
   `decided_by` int(11) DEFAULT NULL,

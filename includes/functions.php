@@ -344,6 +344,7 @@ function statusBadge(string $status): string {
         'Removed'      => 'badge-danger',
         'Submitted'    => 'badge-primary',
         'Under Review' => 'badge-warning',
+        'Validated'    => 'badge-success',
         'Approved'     => 'badge-success',
         'Rejected'     => 'badge-danger',
         'Cancelled'    => 'badge-secondary',

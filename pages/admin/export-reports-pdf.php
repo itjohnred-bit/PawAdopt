@@ -21,7 +21,7 @@ $stats = $db->fetch(
         (SELECT COUNT(*) FROM pets WHERE status='Pending') AS pending_pets,
         (SELECT COUNT(*) FROM pets WHERE status='Adopted') AS adopted_pets,
         (SELECT COUNT(*) FROM adoption_applications) AS total_applications,
-        (SELECT COUNT(*) FROM adoption_applications WHERE status='Approved') AS approved_applications,
+        (SELECT COUNT(*) FROM adoption_applications WHERE status IN ('Validated','Approved')) AS validated_applications,
         (SELECT COUNT(*) FROM adoption_applications WHERE status='Rejected') AS rejected_applications,
         (SELECT COUNT(*) FROM messages) AS total_messages"
 );
@@ -101,7 +101,7 @@ $metricLabels = [
     'pending_pets' => 'Pending pets',
     'adopted_pets' => 'Adopted pets',
     'total_applications' => 'Applications',
-    'approved_applications' => 'Approved applications',
+    'validated_applications' => 'Validated applications',
     'rejected_applications' => 'Rejected applications',
     'total_messages' => 'Messages',
 ];

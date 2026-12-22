@@ -81,8 +81,8 @@ include __DIR__ . '/../../includes/header.php';
             </div>
             <?php endif; ?>
 
-            <?php if ($app['decision_note'] && in_array($app['status'], ['Approved','Rejected'])): ?>
-            <div style="margin-top:8px;background:<?= $app['status']==='Approved'?'#ecfdf5':'#fef2f2' ?>;border-radius:10px;padding:10px;font-size:.85rem;color:<?= $app['status']==='Approved'?'#065f46':'#991b1b' ?>">
+            <?php if ($app['decision_note'] && in_array($app['status'], ['Validated','Approved','Rejected'])): ?>
+            <div style="margin-top:8px;background:<?= in_array($app['status'], ['Validated','Approved'], true)?'#ecfdf5':'#fef2f2' ?>;border-radius:10px;padding:10px;font-size:.85rem;color:<?= in_array($app['status'], ['Validated','Approved'], true)?'#065f46':'#991b1b' ?>">
                 <strong>Shelter note:</strong> <?= sanitize($app['decision_note']) ?>
             </div>
             <?php endif; ?>
