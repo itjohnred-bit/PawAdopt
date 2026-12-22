@@ -16,6 +16,50 @@ if (!$user) {
 
 switch ($action) {
 
+    case 'download_proof':
+        $appId = (int) ($_GET['id'] ?? 0);
+        if (!$appId) { jsonError('Application ID required.', 422); exit; }
+        $application = $db->fetch(
+            "SELECT aa.application_id, aa.adopter_id, aa.screening_responses, p.shelter_id
+               FROM adoption_applications aa
+               JOIN pets p ON aa.pet_id = p.pet_id
+              WHERE aa.application_id = ?",
+            [$appId]
+        );
+        if (!$application) { jsonError('Application not found.', 404); exit; }
+
+        $role = strtoupper((string) ($user['role'] ?? ''));
+        $isAdopter = $role === 'ADOPTER' && (int) $application['adopter_id'] === (int) $user['user_id'];
+        $isReviewer = in_array($role, ['SHELTER', 'VETERINARY'], true)
+            && (int) $application['shelter_id'] === (int) $user['user_id'];
+        if (!$isAdopter && !$isReviewer && $role !== 'ADMIN') {
+            jsonError('Not authorized to download this proof of income.', 403);
+            exit;
+        }
+
+        $screening = json_decode((string) ($application['screening_responses'] ?? ''), true);
+        $proofName = is_array($screening) ? (string) ($screening['income_proof'] ?? '') : '';
+        $originalName = is_array($screening) ? (string) ($screening['income_proof_name'] ?? '') : '';
+        if (!preg_match('/\A[a-f0-9]{32}\.(?:pdf|jpg|jpeg|png|webp)\z/', $proofName)) {
+            jsonError('Proof of income is unavailable.', 404);
+            exit;
+        }
+        $proofPath = UPLOAD_PATH . 'adoption-proofs/' . $proofName;
+        if (!is_file($proofPath) || !is_readable($proofPath)) {
+            jsonError('Proof of income is unavailable.', 404);
+            exit;
+        }
+
+        $safeName = basename(str_replace('\\', '/', $originalName)) ?: 'income-proof';
+        $fallbackName = preg_replace('/[^A-Za-z0-9._-]/', '_', $safeName) ?: 'income-proof';
+        header('Content-Type: application/octet-stream');
+        header('Content-Disposition: attachment; filename="' . $fallbackName . '"; filename*=UTF-8\'\'' . rawurlencode($safeName));
+        header('Content-Length: ' . (string) filesize($proofPath));
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+        readfile($proofPath);
+        exit;
+
     case 'submit':
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { jsonError('Method not allowed', 405); exit; }
         pa_require_csrf();
@@ -109,6 +153,47 @@ switch ($action) {
                 exit;
             }
         }
+        if (($_POST['privacy_consent'] ?? '') !== '1') {
+            jsonError('Please review and accept the privacy consent before submitting.', 422);
+            exit;
+        }
+
+        $proof = $_FILES['income_proof'] ?? null;
+        if (!$proof || ($proof['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            jsonError('Upload proof of income in section 3 before submitting.', 422);
+            exit;
+        }
+        if (($proof['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            jsonError('The proof of income could not be uploaded. Choose a file no larger than 5 MB and try again.', 422);
+            exit;
+        }
+        if (($proof['size'] ?? 0) <= 0 || ($proof['size'] ?? 0) > MAX_FILE_SIZE) {
+            jsonError('Proof of income must be a non-empty file no larger than 5 MB.', 422);
+            exit;
+        }
+        $proofTmp = (string) ($proof['tmp_name'] ?? '');
+        if ($proofTmp === '' || !is_uploaded_file($proofTmp)) {
+            jsonError('The uploaded proof of income is invalid. Please choose the file again.', 422);
+            exit;
+        }
+        $extension = strtolower(pathinfo((string) ($proof['name'] ?? ''), PATHINFO_EXTENSION));
+        $allowedProofTypes = [
+            'pdf' => 'application/pdf',
+            'jpg' => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+        ];
+        if (!class_exists('finfo')) {
+            jsonError('Proof of income validation is unavailable. Please contact support.', 500);
+            exit;
+        }
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($proofTmp);
+        if (!isset($allowedProofTypes[$extension]) || $mime !== $allowedProofTypes[$extension]) {
+            jsonError('Proof of income must be a valid PDF, JPG, PNG, or WEBP file.', 422);
+            exit;
+        }
+
         $message = $screening['why_adopt'];
 
         $pet = $db->fetch("SELECT pet_id, shelter_id, status FROM pets WHERE pet_id = ?", [$petId]);
@@ -123,14 +208,50 @@ switch ($action) {
         );
         if ($existing) { jsonError('You already applied for this pet.'); exit; }
 
-        $screeningJson = $screening ? json_encode($screening, JSON_UNESCAPED_UNICODE) : null;
+        $proofDirectory = UPLOAD_PATH . 'adoption-proofs/';
+        if (!is_dir($proofDirectory) && !mkdir($proofDirectory, 0750, true) && !is_dir($proofDirectory)) {
+            jsonError('Proof of income storage is unavailable. Please try again later.', 500);
+            exit;
+        }
+        if (file_put_contents($proofDirectory . '.htaccess', "Options -Indexes\nRequire all denied\n", LOCK_EX) === false) {
+            jsonError('Private proof of income storage could not be secured. Please try again later.', 500);
+            exit;
+        }
+        $proofFilename = bin2hex(random_bytes(16)) . '.' . $extension;
+        if (!move_uploaded_file($proofTmp, $proofDirectory . $proofFilename)) {
+            jsonError('Proof of income could not be saved. Please try again.', 500);
+            exit;
+        }
+        if (!chmod($proofDirectory . $proofFilename, 0640)) {
+            unlink($proofDirectory . $proofFilename);
+            jsonError('Proof of income could not be secured. Please try again.', 500);
+            exit;
+        }
+        $originalProofName = basename(str_replace('\\', '/', (string) ($proof['name'] ?? 'income-proof')));
+        $originalProofName = preg_replace('/[\x00-\x1F\x7F]/', '', $originalProofName) ?: 'income-proof.' . $extension;
+        $originalProofName = function_exists('mb_substr')
+            ? mb_substr($originalProofName, 0, 255, 'UTF-8')
+            : substr($originalProofName, 0, 255);
+        $screening['income_proof'] = $proofFilename;
+        $screening['income_proof_name'] = $originalProofName;
+        $screening['privacy_consent'] = true;
+        $screening['privacy_consent_at'] = date('Y-m-d H:i:s');
 
-        $db->execute(
-            "INSERT INTO adoption_applications
-                 (pet_id, adopter_id, shelter_id, status, message_to_shelter, screening_responses, submitted_at)
-             VALUES (?, ?, ?, 'Submitted', ?, ?, NOW())",
-            [$petId, $user['user_id'], $pet['shelter_id'], $message, $screeningJson]
-        );
+        $screeningJson = $screening
+            ? json_encode($screening, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)
+            : null;
+
+        try {
+            $db->execute(
+                "INSERT INTO adoption_applications
+                     (pet_id, adopter_id, shelter_id, status, message_to_shelter, screening_responses, submitted_at)
+                 VALUES (?, ?, ?, 'Submitted', ?, ?, NOW())",
+                [$petId, $user['user_id'], $pet['shelter_id'], $message, $screeningJson]
+            );
+        } catch (PDOException $exception) {
+            unlink($proofDirectory . $proofFilename);
+            throw $exception;
+        }
         $appId = (int)$db->lastInsertId();
 
         if (function_exists('log_action')) {

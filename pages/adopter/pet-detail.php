@@ -197,9 +197,14 @@ include __DIR__ . '/../../includes/header.php';
             <div id="step-title" style="text-align: center; margin-top: 10px; font-weight: 700; color: var(--teal); font-size: 0.9rem;">Section 1: Applicant Information</div>
         </div>
 
+        <style>
+            #adoptionWizardForm [aria-invalid="true"] { border-color: #dc2626 !important; }
+        </style>
         <form id="adoptionWizardForm" style="flex: 1; overflow-y: auto; padding: 30px;">
             <input type="hidden" name="pet_id" value="<?= $pet['pet_id'] ?>">
             <input type="hidden" name="action" value="submit">
+            <div id="wizardValidationErrors" role="alert" aria-live="assertive" hidden
+                 style="padding:12px 16px;margin-bottom:18px;border:1px solid #fca5a5;border-radius:10px;background:#fef2f2;color:#991b1b"></div>
             
             <div class="wizard-section active" id="section-1">
                 <div class="form-group">
@@ -261,6 +266,12 @@ include __DIR__ . '/../../includes/header.php';
                     </select>
                 </div>
                 <div class="form-group"><label>Source of Income</label><input type="text" name="income_source" class="form-control" minlength="2" maxlength="120" required></div>
+                <div class="form-group">
+                    <label for="incomeProof">Proof of Income <span aria-hidden="true">*</span></label>
+                    <input type="file" id="incomeProof" name="income_proof" class="form-control"
+                           accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required>
+                    <small class="text-muted">Upload a PDF or image that supports your income details (maximum 5 MB).</small>
+                </div>
             </div>
 
             <div class="wizard-section" id="section-4" style="display:none;">
@@ -288,7 +299,7 @@ include __DIR__ . '/../../includes/header.php';
                     </select>
                 </div>
                 <div id="current-pet-details" style="display:none;">
-                    <textarea name="current_pet_info" class="form-control" maxlength="1000" placeholder="Please list your current pets and their vaccination status..." disabled></textarea>
+                    <textarea name="current_pet_info" class="form-control" minlength="5" maxlength="1000" placeholder="Please list your current pets and their vaccination status..." disabled></textarea>
                 </div>
             </div>
 
@@ -307,6 +318,12 @@ include __DIR__ . '/../../includes/header.php';
                     <div class="form-group">
                         <label>Why do you want to adopt <?= sanitize($pet['name']) ?>?</label>
                         <textarea name="why_adopt" class="form-control" rows="4" minlength="20" maxlength="2000" required></textarea>
+                    </div>
+                    <div class="form-group" style="text-align:left;margin-top:18px">
+                        <label style="display:flex;align-items:flex-start;gap:10px">
+                            <input type="checkbox" name="privacy_consent" value="1" required style="margin-top:5px">
+                            <span>I consent to PawAdopt collecting and sharing the information and documents in this application with the responsible shelter and veterinary reviewers so they can assess and contact me about this adoption. I understand this information will be handled for that purpose.</span>
+                        </label>
                     </div>
                 </div>
             </div>
@@ -368,27 +385,69 @@ function changeStep(stepDirection) {
 function validateWizardStep(step) {
     const section = document.getElementById(`section-${step}`);
     if (!section) return false;
+    const summary = document.getElementById("wizardValidationErrors");
     const fields = Array.from(section.querySelectorAll("input, select, textarea"))
         .filter(field => !field.disabled && field.type !== "hidden");
+    const issues = [];
+    const reportedGroups = new Set();
 
     for (const field of fields) {
-        if (field.required && typeof field.value === "string" && !field.value.trim()) {
+        if (field.name === "income_proof" && field.files?.[0]) {
+            const file = field.files[0];
+            const validExtension = /\.(pdf|jpe?g|png|webp)$/i.test(file.name);
+            const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+            if (file.size > 5 * 1024 * 1024) {
+                field.setCustomValidity("Choose a proof of income file no larger than 5 MB.");
+            } else if (!validExtension || (file.type && !allowedTypes.includes(file.type))) {
+                field.setCustomValidity("Choose a valid PDF, JPG, PNG, or WEBP file.");
+            } else {
+                field.setCustomValidity("");
+            }
+        } else if (field.required && typeof field.value === "string" && !field.value.trim()) {
             field.setCustomValidity("Please complete this field before continuing.");
+        } else if (field.minLength > 0 && field.value.trim().length < field.minLength) {
+            field.setCustomValidity(`Enter at least ${field.minLength} non-space characters.`);
         } else {
             field.setCustomValidity("");
         }
         if (!field.checkValidity()) {
-            field.reportValidity();
-            field.focus();
-            return false;
+            field.setAttribute("aria-invalid", "true");
+            const group = field.name;
+            if (!reportedGroups.has(group)) {
+                reportedGroups.add(group);
+                const label = field.closest(".form-group")?.querySelector("label")?.textContent.trim()
+                    || field.closest("label")?.textContent.trim()
+                    || field.name.replace(/_/g, " ");
+                issues.push(`${label}: ${field.validationMessage}`);
+            }
+        } else {
+            field.removeAttribute("aria-invalid");
         }
     }
+
+    if (issues.length) {
+        summary.innerHTML = `<strong>Please fix the following before continuing:</strong><ul style="margin:8px 0 0;padding-left:22px">${issues.map(issue => `<li>${escapeWizardText(issue)}</li>`).join("")}</ul>`;
+        summary.hidden = false;
+        const firstInvalid = fields.find(field => field.getAttribute("aria-invalid") === "true");
+        firstInvalid?.focus();
+        return false;
+    }
+
+    summary.hidden = true;
+    summary.textContent = "";
     return true;
+}
+
+function escapeWizardText(value) {
+    return value.replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[character]);
 }
 
 function clearWizardFieldError(event) {
     if (event.target && typeof event.target.setCustomValidity === "function") {
         event.target.setCustomValidity("");
+        event.target.removeAttribute("aria-invalid");
     }
 }
 
@@ -455,7 +514,9 @@ async function apiRequest(url, method = 'GET', body = null) {
         const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
         if (csrf) options.headers['X-CSRF-Token'] = csrf;
         if (body) {
-            if (body instanceof URLSearchParams) {
+            if (body instanceof FormData) {
+                options.body = body;
+            } else if (body instanceof URLSearchParams) {
                 options.headers['Content-Type'] = 'application/x-www-form-urlencoded';
                 options.body = body.toString();
             } else {
@@ -499,6 +560,7 @@ async function toggleFavorite(petId, btn) {
 }
 
 async function submitAdoptionApp(petId, form) {
+    if (!validateWizardStep(window.currentStep)) return;
     // Prevent duplicate submissions: disable the action button while the request runs.
     const actionBtn = document.getElementById("nextBtn");
     if (actionBtn) {
@@ -508,19 +570,17 @@ async function submitAdoptionApp(petId, form) {
         actionBtn.innerText = "Submitting…";
     }
     const formData = new FormData(form);
-    const params = new URLSearchParams();
-    
-    formData.forEach((value, key) => {
-        params.append(key, value);
-    });
 
     try {
-    const res = await apiRequest('<?= APP_URL ?>/api/applications.php', 'POST', params);
+    const res = await apiRequest('<?= APP_URL ?>/api/applications.php', 'POST', formData);
     if (res.success) {
         alert('Application submitted cleanly! 🐾');
         window.location.reload();
     } else {
-        alert(res.message || 'Error submitting application.');
+        const summary = document.getElementById("wizardValidationErrors");
+        summary.textContent = res.message || 'Error submitting application.';
+        summary.hidden = false;
+        summary.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     } finally {
         if (actionBtn) {

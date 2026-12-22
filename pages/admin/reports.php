@@ -124,6 +124,9 @@ include __DIR__ . '/../../includes/header.php';
 
 <div class="page-header">
     <h1 class="page-title"><span class="icon">📊</span> Reports &amp; Analytics</h1>
+    <a id="reportsExportPdf" href="<?= APP_URL ?>/pages/admin/export-reports-pdf.php?registration_range=<?= $registrationRange ?>" class="btn btn-primary">
+        <i class="fas fa-file-pdf"></i> Download PDF
+    </a>
 </div>
 
 <!-- Overview Stats -->
@@ -274,6 +277,8 @@ function drawRegistrationChart() {
 
 async function loadRegistrationChart(range) {
     const select = document.getElementById('registrationRange');
+    document.getElementById('reportsExportPdf').href =
+        API_URL + '/pages/admin/export-reports-pdf.php?registration_range=' + encodeURIComponent(range);
     select.disabled = true;
     const res = await apiRequest(API_URL + '/api/admin.php', 'POST', new URLSearchParams({
         action: 'registration_chart',

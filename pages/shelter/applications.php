@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../../includes/functions.php';
-requireRole('SHELTER');
+requireAnyRole(['SHELTER', 'VETERINARY']);
 
 $pageTitle = 'Applications';
 $user = getCurrentUser();
@@ -364,24 +364,50 @@ function appStatusBadgeClass(string $status): string {
                             <h3 class="vd-section__h">Application Information</h3>
                             <dl class="vd-screen">
                                 <?php
+                                    $screening = json_decode((string) ($app['screening_responses'] ?? ''), true);
+                                    $screening = is_array($screening) ? $screening : [];
                                     $screenFields = [
-                                        'App Type'          => $app['app_type']        ?? null,
-                                        'Full Name'         => $app['full_name']       ?? null,
-                                        'Sex'               => $app['sex']             ?? null,
-                                        'DOB'               => $app['dob']             ?? null,
-                                        'Civil Status'      => $app['civil_status']    ?? null,
-                                        'Address'           => $app['address']         ?? null,
-                                        'Residence Status'  => $app['residence']       ?? null,
-                                        'Phone'             => $app['phone']           ?? null,
-                                        'Income'            => $app['income']          ?? null,
+                                        'Applicant Type'    => $screening['app_type'] ?? null,
+                                        'Applicant Name'    => $screening['full_name'] ?? $screening['representative_name'] ?? null,
+                                        'Institution'       => $screening['institution_name'] ?? null,
+                                        'Sex'               => $screening['sex'] ?? null,
+                                        'Date of Birth'     => $screening['dob'] ?? null,
+                                        'Civil Status'      => $screening['civil_status'] ?? null,
+                                        'Address'           => $screening['address'] ?? null,
+                                        'Residence Status'  => $screening['residence_status'] ?? null,
+                                        'Phone'             => $screening['phone'] ?? null,
+                                        'Monthly Income'    => $screening['income'] ?? null,
+                                        'Income Source'     => $screening['income_source'] ?? null,
+                                        'Income Proof'      => $screening['income_proof_name'] ?? null,
+                                        'Owned Pets Before'=> $screening['owned_before'] ?? null,
+                                        'Sick Pet Plan'     => $screening['sick_policy'] ?? null,
+                                        'Has Current Pets'  => $screening['has_current_pets'] ?? null,
+                                        'Current Pet Details' => $screening['current_pet_info'] ?? null,
+                                        'Has Veterinarian'  => $screening['has_vet'] ?? null,
+                                        'Veterinary Clinic' => $screening['vet_clinic'] ?? null,
+                                        'Reason for Adoption' => $screening['why_adopt'] ?? null,
                                     ];
                                     foreach ($screenFields as $k =>$v):
                                         if ($v === null ||$v === '') continue; ?>
                                         <div class="vd-screen__row">
                                             <dt class="vd-screen__k"><?= htmlspecialchars($k) ?></dt>
-                                            <dd class="vd-screen__v"><?= htmlspecialchars($v) ?></dd>
+                                            <dd class="vd-screen__v">
+                                                <?php if ($k === 'Income Proof'): ?>
+                                                    <a href="<?= APP_URL ?>/api/applications.php?action=download_proof&amp;id=<?= (int) $app['application_id'] ?>" rel="nofollow">Download <?= htmlspecialchars((string) $v) ?></a>
+                                                <?php else: ?>
+                                                    <?= nl2br(htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')) ?>
+                                                <?php endif; ?>
+                                            </dd>
                                         </div>
                                     <?php endforeach; ?>
+                                    <div class="vd-screen__row">
+                                        <dt class="vd-screen__k">Privacy Consent</dt>
+                                        <dd class="vd-screen__v"><?= !empty($screening['privacy_consent']) ? 'Accepted' : 'Not recorded' ?></dd>
+                                    </div>
+                                    <div class="vd-screen__row">
+                                        <dt class="vd-screen__k">Applicant Message</dt>
+                                        <dd class="vd-screen__v"><?= nl2br(htmlspecialchars((string) ($app['message_to_shelter'] ?? '—'), ENT_QUOTES, 'UTF-8')) ?></dd>
+                                    </div>
                             </dl>
                         </section>
 
