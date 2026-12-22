@@ -6,7 +6,7 @@
  * POST api/ui-settings.php?action=save      → save (CSRF token required)
  *
  * Security / privacy
- *   • requireLogin(): the request itself needs a session, not just the page.
+ *   • Allowed roles are enforced: adopters, shelters and veterinary accounts.
  *   • Ownership is enforced in SQL: UPDATE user_preferences WHERE user_id = ?
  *     so a user can never read or write another user's row (IDOR-safe).
  *   • Strict allowlists for every enum; strict regex for every hex colour and
@@ -17,7 +17,7 @@
 
 require_once __DIR__ . '/../includes/functions.php';
 startSession();
-requireLogin();
+requireAnyRole(['ADOPTER', 'SHELTER', 'VETERINARY']);
 
 header('Content-Type: application/json; charset=UTF-8');
 

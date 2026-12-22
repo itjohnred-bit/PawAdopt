@@ -17,7 +17,7 @@ $profile = $db->fetch("SELECT * FROM adopter_profiles WHERE adopter_id = ?", [$u
 // Recent applications
 $recentApps = $db->fetchAll(
     "SELECT aa.*, p.name as pet_name, p.species, sp.shelter_name,
-     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id AND pp.is_primary = 1 LIMIT 1) as pet_photo
+     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id ORDER BY pp.is_primary DESC, pp.photo_id ASC LIMIT 1) as pet_photo
      FROM adoption_applications aa
      JOIN pets p ON aa.pet_id = p.pet_id
      JOIN shelter_profiles sp ON aa.shelter_id = sp.shelter_id
@@ -29,7 +29,7 @@ $recentApps = $db->fetchAll(
 // Featured pets
 $featuredPets = $db->fetchAll(
     "SELECT p.*, sp.shelter_name, sp.city as shelter_city,
-     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id AND pp.is_primary = 1 LIMIT 1) as primary_photo
+     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id ORDER BY pp.is_primary DESC, pp.photo_id ASC LIMIT 1) as primary_photo
      FROM pets p JOIN shelter_profiles sp ON p.shelter_id = sp.shelter_id
      WHERE p.status = 'Available'
      ORDER BY RAND() LIMIT 4"

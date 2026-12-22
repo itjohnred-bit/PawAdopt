@@ -27,7 +27,7 @@ $msgCount = getUnreadMessageCount($user['user_id']);
 
 $recentApps = $db->fetchAll("
     SELECT aa.*, p.name as pet_name, u.username as adopter_username,
-        (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id AND pp.is_primary = 1 LIMIT 1) as pet_photo
+        (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id ORDER BY pp.is_primary DESC, pp.photo_id ASC LIMIT 1) as pet_photo
     FROM adoption_applications aa
     JOIN pets p ON aa.pet_id = p.pet_id
     JOIN users u ON aa.adopter_id = u.user_id

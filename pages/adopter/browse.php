@@ -8,7 +8,6 @@ $db   = Database::getInstance();
 // Filters from GET
 $species = $_GET['species'] ?? '';
 $sex     = $_GET['sex'] ?? '';
-$size    = $_GET['size'] ?? '';
 $search  = $_GET['search'] ?? '';
 $page    = max(1, (int)($_GET['page'] ?? 1));
 $limit   = 12;
@@ -19,7 +18,6 @@ $where  = ['p.status = ?'];
 $params = ['Available'];
 if ($species) { $where[] = 'p.species = ?'; $params[] = $species; }
 if ($sex)     { $where[] = 'p.sex = ?';     $params[] = $sex; }
-if ($size)    { $where[] = 'p.size = ?';    $params[] = $size; }
 if ($search)  {
     $where[] = '(p.name LIKE ? OR p.breed LIKE ? OR sp.shelter_name LIKE ?)';
     $params = array_merge($params, ["%$search%","%$search%","%$search%"]);
@@ -32,7 +30,7 @@ $pages  = max(1, ceil($total / $limit));
 
 $pets = $db->fetchAll(
     "SELECT p.*, sp.shelter_name, sp.city as shelter_city,
-     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id AND pp.is_primary = 1 LIMIT 1) as primary_photo
+     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id ORDER BY pp.is_primary DESC, pp.photo_id ASC LIMIT 1) as primary_photo
      FROM pets p JOIN shelter_profiles sp ON p.shelter_id = sp.shelter_id
      WHERE $whereStr ORDER BY p.created_at DESC LIMIT $limit OFFSET $offset",
     $params
@@ -70,14 +68,8 @@ include __DIR__ . '/../../includes/header.php';
         <option value="Male"    <?= $sex === 'Male'    ? 'selected' : '' ?>>Male</option>
         <option value="Female"  <?= $sex === 'Female'  ? 'selected' : '' ?>>Female</option>
     </select>
-    <select name="size" class="form-control" onchange="this.form.submit()">
-        <option value="">Any Size</option>
-        <?php foreach (['Tiny','Small','Medium','Large','Giant'] as $sz): ?>
-        <option value="<?= $sz ?>" <?= $size === $sz ? 'selected' : '' ?>><?= $sz ?></option>
-        <?php endforeach; ?>
-    </select>
     <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Search</button>
-    <?php if ($search || $species || $sex || $size): ?>
+    <?php if ($search || $species || $sex): ?>
     <a href="<?= APP_URL ?>/pages/adopter/browse.php" class="btn btn-secondary">Clear</a>
     <?php endif; ?>
 </div>

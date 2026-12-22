@@ -54,12 +54,6 @@ if (!function_exists('log_action')) {
     function log_action($user_id, $action, $details, $role = null, $username = null) {
         global $pdo;
         
-        // --- ADMIN EXCLUSION GUARD ---
-        $checkRole = $role ?? $_SESSION['role'] ?? $_SESSION['user']['role'] ?? '';
-        if (strtoupper($checkRole) === 'ADMIN') {
-            return true;
-        }
-
         if (empty($action)) {
             error_log('Audit Log Error: Empty action parameter');
             return false;
@@ -111,7 +105,7 @@ if (!function_exists('fetch_paginated_audit_logs')) {
         ];
         
         try {
-            $conditions = ["role != 'ADMIN'"];
+            $conditions = [];
             $params = [];
             
             if (!empty($filters['role'])) {
@@ -131,7 +125,7 @@ if (!function_exists('fetch_paginated_audit_logs')) {
                 $params[':to'] = $filters['to'] . ' 23:59:59';
             }
             
-            $where_clause = 'WHERE ' . implode(' AND ', $conditions);
+            $where_clause = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
             
             $count_sql = 'SELECT COUNT(*) as total FROM audit_logs ' . $where_clause;
             $count_stmt = $pdo->prepare($count_sql);
@@ -165,7 +159,7 @@ if (!function_exists('fetch_recent_audit_logs')) {
     function fetch_recent_audit_logs($limit = 100, $role = null, $action = null, $from = null, $to = null) {
         global $pdo;
         try {
-            $sql = "SELECT * FROM audit_logs WHERE role != 'ADMIN'";
+            $sql = "SELECT * FROM audit_logs WHERE 1=1";
             $params = [];
             
             if ($role !== null) { $sql .= ' AND role = :role'; $params[':role'] = $role; }
@@ -200,26 +194,26 @@ if (!function_exists('get_audit_statistics')) {
         ];
         
         try {
-            // Total Logs (Non-Admin)
-            $stmt = $pdo->query("SELECT COUNT(*) as total FROM audit_logs WHERE role != 'ADMIN'");
+            // Total Logs
+            $stmt = $pdo->query("SELECT COUNT(*) as total FROM audit_logs");
             $stats['total_logs'] = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
             
             // Today's Activity
-            $stmt = $pdo->query("SELECT COUNT(*) as total FROM audit_logs WHERE role != 'ADMIN' AND DATE(created_at) = CURDATE()");
+            $stmt = $pdo->query("SELECT COUNT(*) as total FROM audit_logs WHERE DATE(created_at) = CURDATE()");
             $stats['today_logs'] = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
             
             // Failed Logins count
-            $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM audit_logs WHERE action LIKE :action AND role != 'ADMIN' AND created_at >= DATE_SUB(NOW(), INTERVAL :days DAY)");
+            $stmt = $pdo->prepare("SELECT COUNT(*) as total FROM audit_logs WHERE action LIKE :action AND created_at >= DATE_SUB(NOW(), INTERVAL :days DAY)");
             $stmt->execute([':action' => '%failed%', ':days' => $days]);
             $stats['failed_logins'] = (int)$stmt->fetch(PDO::FETCH_ASSOC)['total'];
 
             // Distribution by Role
-            $stmt = $pdo->prepare("SELECT role, COUNT(*) as count FROM audit_logs WHERE role != 'ADMIN' AND created_at >= DATE_SUB(NOW(), INTERVAL :days DAY) GROUP BY role ORDER BY count DESC");
+            $stmt = $pdo->prepare("SELECT role, COUNT(*) as count FROM audit_logs WHERE created_at >= DATE_SUB(NOW(), INTERVAL :days DAY) GROUP BY role ORDER BY count DESC");
             $stmt->execute([':days' => $days]);
             $stats['by_role'] = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
 
             // Distribution by Action Type
-            $stmt = $pdo->prepare("SELECT action, COUNT(*) as count FROM audit_logs WHERE role != 'ADMIN' AND created_at >= DATE_SUB(NOW(), INTERVAL :days DAY) GROUP BY action ORDER BY count DESC LIMIT 10");
+            $stmt = $pdo->prepare("SELECT action, COUNT(*) as count FROM audit_logs WHERE created_at >= DATE_SUB(NOW(), INTERVAL :days DAY) GROUP BY action ORDER BY count DESC LIMIT 10");
             $stmt->execute([':days' => $days]);
             $stats['by_action'] = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
 

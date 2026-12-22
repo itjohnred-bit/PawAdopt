@@ -117,7 +117,7 @@ class AuditPDF extends FPDF {
         $this->Ln(10);
         $this->SetFont('Arial', 'B', 12);
         $this->SetTextColor(15, 23, 42);
-        $this->Cell(0, 10, 'Summary Statistics (Exclude Admins)', 0, 1);
+        $this->Cell(0, 10, 'Summary Statistics', 0, 1);
         
         $this->SetDrawColor(13, 148, 136);
         $this->Line($this->GetX(), $this->GetY(), $this->GetX() + 277, $this->GetY());
@@ -125,7 +125,7 @@ class AuditPDF extends FPDF {
 
         try {
             // Stats by Role
-            $stmt = $pdo->prepare('SELECT role, COUNT(*) as count FROM audit_logs WHERE role != "ADMIN" GROUP BY role');
+            $stmt = $pdo->prepare('SELECT role, COUNT(*) as count FROM audit_logs GROUP BY role');
             $stmt->execute();
             $role_counts = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
             
@@ -145,7 +145,7 @@ class AuditPDF extends FPDF {
             $this->SetTextColor(15, 23, 42);
             $this->Cell(0, 8, 'Top System Actions:', 0, 1);
             
-            $stmt = $pdo->prepare('SELECT action, COUNT(*) as count FROM audit_logs WHERE role != "ADMIN" GROUP BY action ORDER BY count DESC LIMIT 5');
+            $stmt = $pdo->prepare('SELECT action, COUNT(*) as count FROM audit_logs GROUP BY action ORDER BY count DESC LIMIT 5');
             $stmt->execute();
             $actions = $stmt->fetchAll(PDO::FETCH_ASSOC);
             

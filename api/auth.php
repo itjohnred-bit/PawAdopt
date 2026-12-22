@@ -558,9 +558,14 @@ switch ($action) {
 
         $username  = trim($_POST['username'] ?? '');
         $password  = $_POST['password'] ?? '';
+        $selectedRole = strtoupper(trim((string) ($_POST['role'] ?? '')));
 
         if (!$username || !$password) {
             jsonError('All fields are required.', 400);
+            break;
+        }
+        if (!in_array($selectedRole, ['ADOPTER', 'SHELTER', 'ADMIN'], true)) {
+            jsonError('Select a valid role.', 400);
             break;
         }
 
@@ -643,6 +648,13 @@ switch ($action) {
         }
 
         $userRole = strtoupper($user['role']);
+        $roleMatches = $selectedRole === 'SHELTER'
+            ? in_array($userRole, ['SHELTER', 'VETERINARY'], true)
+            : $userRole === $selectedRole;
+        if (!$roleMatches) {
+            log_action($user['user_id'], 'failed_login', 'Role mismatch for user: ' . $user['username'], $userRole, $user['username']);
+            $respondInvalidLogin();
+        }
 
         // Veterinary/shelter accounts sign in only after admin approval
         // (sql/vet_approval.sql adds the approval_status column).

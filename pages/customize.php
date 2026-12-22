@@ -17,7 +17,7 @@
  */
 
 require_once __DIR__ . '/../includes/functions.php';
-requireLogin();
+requireAnyRole(['ADOPTER', 'SHELTER', 'VETERINARY']);
 
 $user  = getCurrentUser();
 $db    = Database::getInstance();

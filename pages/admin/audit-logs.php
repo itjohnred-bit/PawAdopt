@@ -126,6 +126,8 @@ if (!function_exists('audit_action_label_fallback')) {
         .brand p { margin: 4px 0 0; font-size: 12px; color: var(--text-muted); }
 
         .sidebar-nav { display: grid; gap: 8px; }
+        .sidebar-signout { margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(15, 23, 42, 0.06); }
+        .sidebar-signout .nav-item { color: #dc3545; }
         .nav-item {
             display: flex;
             align-items: center;
@@ -409,12 +411,18 @@ if (!function_exists('audit_action_label_fallback')) {
 
             <nav class="sidebar-nav">
                 <a href="dashboard.php" class="nav-item"><i class="fas fa-th-large"></i> Dashboard</a>
+                <a href="<?= APP_URL ?>/index.php" class="nav-item"><i class="fas fa-house"></i> Home</a>
+                <a href="<?= APP_URL ?>/pages/community.php" class="nav-item"><i class="fas fa-users-rectangle"></i> Community</a>
                 <a href="users.php" class="nav-item"><i class="fas fa-users"></i> Users</a>
-        
+                <a href="shelters.php" class="nav-item"><i class="fas fa-user-shield"></i> Verification <span id="paVetPend"></span></a>
                 <a href="pets.php" class="nav-item"><i class="fas fa-dog"></i> Pets</a>
                 <a href="reports.php" class="nav-item"><i class="fas fa-chart-column"></i> Reports</a>
                 <a href="audit-logs.php" class="nav-item active"><i class="fas fa-history"></i> Audit Logs</a>
             </nav>
+
+            <div class="sidebar-signout">
+                <a href="<?= APP_URL ?>/api/auth.php?action=logout" class="nav-item"><i class="fas fa-sign-out-alt"></i> Sign Out</a>
+            </div>
         </aside>
 
         <main class="main-wrap">
@@ -528,5 +536,21 @@ if (!function_exists('audit_action_label_fallback')) {
     </div>
 
     <script src="<?= APP_URL ?>/assets/js/dark-mode.js"></script>
+    <script>
+        (function () {
+            var badge = document.getElementById('paVetPend');
+            if (!badge) return;
+            fetch('<?= APP_URL ?>/api/admin.php?action=pending_count')
+                .then(function (response) { return response.json(); })
+                .then(function (result) {
+                    var count = (result && result.data && result.data.count) || 0;
+                    if (count > 0) {
+                        badge.textContent = ' ' + count;
+                        badge.style.cssText = 'background:#dc2626;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:800;margin-left:4px';
+                    }
+                })
+                .catch(function () {});
+        })();
+    </script>
 </body>
 </html>

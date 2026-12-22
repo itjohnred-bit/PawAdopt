@@ -15,7 +15,7 @@ $whereStr = $where ? 'WHERE '.implode(' AND ',$where) : '';
 
 $pets = $db->fetchAll(
     "SELECT p.*, sp.shelter_name, sp.city as shelter_city,
-     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id AND pp.is_primary = 1 LIMIT 1) as primary_photo
+     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id ORDER BY pp.is_primary DESC, pp.photo_id ASC LIMIT 1) as primary_photo
      FROM pets p JOIN shelter_profiles sp ON p.shelter_id = sp.shelter_id
      $whereStr ORDER BY p.created_at DESC",
     $params

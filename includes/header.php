@@ -61,7 +61,7 @@ if ($role === 'ADOPTER') {
     $msgUrl     = "$basePath/pages/adopter/messages.php";
     $profileUrl = "$basePath/pages/adopter/profile.php";
     $notifUrl   = "$basePath/pages/adopter/notifications.php";
-} elseif ($role === 'SHELTER') {
+} elseif ($role === 'SHELTER' || $role === 'VETERINARY') {
     $dashUrl    = "$basePath/pages/shelter/dashboard.php";
     $petsUrl    = "$basePath/pages/shelter/pets.php";
     $appsUrl    = "$basePath/pages/shelter/applications.php";
@@ -234,7 +234,7 @@ if ($role === 'ADOPTER') {
     </style>
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/restyle.css?v=6">
 </head>
-<body class="<?= ($role === 'SHELTER' || $role === 'ADOPTER') ? 'pa-restyle theme-' . $paVariant . ' pa-page-' . $paPageKey : '' ?><?= $role === 'ADOPTER' ? ' pa-role-adopter' : '' ?> pa-user-theme<?= !empty($paUiSettings['bg_image_url']) ? ' has-bg-image' : '' ?><?= !empty($paUiSettings['bg_blur']) ? ' blur-on' : '' ?><?= !empty($paUiSettings['large_text']) ? ' large-text' : '' ?><?= $paUiDarkHeader ? ' dark-header' : '' ?>" data-header-texture="<?= htmlspecialchars((string) $paUiSettings['header_texture'], ENT_QUOTES, 'UTF-8') ?>" data-sidebar-texture="<?= htmlspecialchars((string) $paUiSettings['sidebar_texture'], ENT_QUOTES, 'UTF-8') ?>">
+<body class="<?= (in_array($role, ['SHELTER', 'VETERINARY', 'ADOPTER'], true)) ? 'pa-restyle theme-' . $paVariant . ' pa-page-' . $paPageKey : '' ?><?= $role === 'ADOPTER' ? ' pa-role-adopter' : '' ?> pa-user-theme<?= !empty($paUiSettings['bg_image_url']) ? ' has-bg-image' : '' ?><?= !empty($paUiSettings['bg_blur']) ? ' blur-on' : '' ?><?= !empty($paUiSettings['large_text']) ? ' large-text' : '' ?><?= $paUiDarkHeader ? ' dark-header' : '' ?>" data-header-texture="<?= htmlspecialchars((string) $paUiSettings['header_texture'], ENT_QUOTES, 'UTF-8') ?>" data-sidebar-texture="<?= htmlspecialchars((string) $paUiSettings['sidebar_texture'], ENT_QUOTES, 'UTF-8') ?>">
 <style id="paUserTheme">:root{<?= $paUiCss ?>}</style>
 
 <div class="admin-wrapper">
@@ -253,7 +253,7 @@ if ($role === 'ADOPTER') {
                 <a href="<?= $favUrl ?>" class="nav-item <?= $current_page == 'favorites.php' ? 'active' : '' ?>"><i class="fas fa-heart"></i> Favorites</a>
                 <a href="<?= $appsUrl ?>" class="nav-item <?= $current_page == 'applications.php' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> My Applications</a>
                 <a href="<?= $basePath ?>/pages/customize.php" class="nav-item <?= $current_page == 'customize.php' ? 'active' : '' ?>"><i class="fas fa-palette"></i> Customize UI</a>
-            <?php elseif ($role === 'SHELTER'): ?>
+            <?php elseif ($role === 'SHELTER' || $role === 'VETERINARY'): ?>
                 <a href="<?= $basePath ?>/index.php" class="nav-item"><i class="fas fa-house"></i> Home</a>
                 <a href="<?= $basePath ?>/pages/community.php" class="nav-item <?= $current_page == 'community.php' ? 'active' : '' ?>"><i class="fas fa-users-rectangle"></i> Community</a>
 
@@ -290,7 +290,6 @@ if ($role === 'ADOPTER') {
                 <a href="<?= $petsAdmUrl ?>" class="nav-item <?= $current_page == 'pets.php' ? 'active' : '' ?>"><i class="fas fa-paw"></i> Pets</a>
                 <a href="<?= $reportsUrl ?>" class="nav-item <?= $current_page == 'reports.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Reports</a>
                 <a href="<?= $auditLogsUrl ?>" class="nav-item <?= $current_page == 'audit-logs.php' ? 'active' : '' ?>"><i class="fas fa-history"></i> Audit Logs</a>
-                <a href="<?= $basePath ?>/pages/customize.php" class="nav-item <?= $current_page == 'customize.php' ? 'active' : '' ?>"><i class="fas fa-palette"></i> Customize UI</a>
             <?php endif; ?>
         </nav>
 

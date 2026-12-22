@@ -13,7 +13,7 @@ $whereStr = implode(' AND ', $where);
 
 $pets = $db->fetchAll(
     "SELECT p.*,
-     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id AND pp.is_primary = 1 LIMIT 1) as primary_photo,
+     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id ORDER BY pp.is_primary DESC, pp.photo_id ASC LIMIT 1) as primary_photo,
      (SELECT COUNT(*) FROM adoption_applications aa WHERE aa.pet_id = p.pet_id) as app_count
      FROM pets p WHERE $whereStr ORDER BY p.created_at DESC",
     $params

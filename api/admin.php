@@ -211,7 +211,7 @@ switch ($action) {
         $params = $status ? [$status] : [];
         $pets = $db->fetchAll(
             "SELECT p.*, sp.shelter_name,
-             (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id AND pp.is_primary = 1 LIMIT 1) as primary_photo
+             (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id ORDER BY pp.is_primary DESC, pp.photo_id ASC LIMIT 1) as primary_photo
              FROM pets p JOIN shelter_profiles sp ON p.shelter_id = sp.shelter_id
              $where ORDER BY p.created_at DESC",
             $params
@@ -281,6 +281,31 @@ switch ($action) {
         );
 
         jsonSuccess(compact('stats','monthlyRegs','monthlyAdoptions','topSpecies'));
+        break;
+
+    case 'registration_chart':
+        $registrationRange = (int) ($_POST['registration_range'] ?? $_GET['registration_range'] ?? 6);
+        if (!in_array($registrationRange, [6, 12, 24, 0], true)) {
+            $registrationRange = 6;
+        }
+
+        $registrationSql = "SELECT DATE_FORMAT(created_at,'%b %Y') AS month,
+                                   DATE_FORMAT(created_at,'%Y-%m') AS month_key,
+                                   COUNT(*) AS count
+                            FROM users";
+        $registrationParams = [];
+        if ($registrationRange > 0) {
+            $start = new DateTimeImmutable('first day of this month');
+            $start = $start->modify('-' . ($registrationRange - 1) . ' months');
+            $registrationSql .= " WHERE created_at >= ?";
+            $registrationParams[] = $start->format('Y-m-d H:i:s');
+        }
+        $registrationSql .= " GROUP BY month_key ORDER BY month_key";
+
+        $monthlyRegs = $db->fetchAll($registrationSql, $registrationParams);
+        jsonSuccess([
+            'monthlyRegs' => pa_fill_monthly_registration_chart($monthlyRegs, $registrationRange),
+        ]);
         break;
 
     // ─── Update site content ──────────────────────────────────────

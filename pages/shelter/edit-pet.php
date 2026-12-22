@@ -70,19 +70,9 @@ include __DIR__ . '/../../includes/header.php';
         </div>
     </div>
 
-    <div class="grid-2" style="gap:16px">
-        <div class="form-group">
-            <label class="form-label">Size</label>
-            <select name="size" class="form-control">
-                <?php foreach (['Tiny','Small','Medium','Large','Giant'] as $s): ?>
-                <option value="<?= $s ?>" <?= $pet['size'] === $s ? 'selected':'' ?>><?= $s ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <div class="form-group">
-            <label class="form-label">Color</label>
-            <input type="text" name="color" class="form-control" value="<?= sanitize($pet['color']) ?>">
-        </div>
+    <div class="form-group">
+        <label class="form-label">Color</label>
+        <input type="text" name="color" class="form-control" value="<?= sanitize($pet['color']) ?>">
     </div>
 
     <div class="form-group">

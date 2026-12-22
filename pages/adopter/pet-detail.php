@@ -118,7 +118,6 @@ include __DIR__ . '/../../includes/header.php';
                     ['🐾','Species',$pet['species']],
                     ['📅','Age',formatAge($pet['age_months'])],
                     ['⚥','Gender',$pet['sex']],
-                    ['📏','Size',$pet['size']],
                     ['🎨','Color',$pet['color'] ?: 'N/A'],
                 ]; ?>
                 <?php foreach ($details as [$icon,$label,$val]): ?>

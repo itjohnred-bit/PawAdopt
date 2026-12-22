@@ -406,6 +406,45 @@ function pa_validate_password(string $pw, ?string &$err = null): bool {
     if ($classes < 3) { $err='Password must include uppercase, lowercase, and a number or symbol.'; return false; }
     $err = null; return true;
 }
+
+function pa_fill_monthly_registration_chart(array $rows, int $range): array {
+    $counts = [];
+    foreach ($rows as $row) {
+        $monthKey = (string) ($row['month_key'] ?? '');
+        if ($monthKey !== '') {
+            $counts[$monthKey] = (int) ($row['count'] ?? 0);
+        }
+    }
+
+    if ($range <= 0) {
+        ksort($counts);
+        $result = [];
+        foreach ($counts as $monthKey => $count) {
+            $month = DateTimeImmutable::createFromFormat('!Y-m', $monthKey);
+            $result[] = [
+                'month' => $month ? $month->format('M Y') : $monthKey,
+                'month_key' => $monthKey,
+                'count' => $count,
+            ];
+        }
+        return $result;
+    }
+
+    $start = new DateTimeImmutable('first day of this month');
+    $start = $start->modify('-' . ($range - 1) . ' months');
+    $result = [];
+    for ($i = 0; $i < $range; $i++) {
+        $month = $start->modify("+{$i} months");
+        $monthKey = $month->format('Y-m');
+        $result[] = [
+            'month' => $month->format('M Y'),
+            'month_key' => $monthKey,
+            'count' => $counts[$monthKey] ?? 0,
+        ];
+    }
+    return $result;
+}
+
 if (!function_exists('pa_get_csrf')) {
     function pa_get_csrf(): string {
         if (empty($_SESSION['csrf'])) {

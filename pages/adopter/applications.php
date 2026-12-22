@@ -7,7 +7,7 @@ $user = getCurrentUser();$db   = Database::getInstance();
 $apps =$db->fetchAll(
     "SELECT aa.*, p.name as pet_name, p.species, p.breed, sp.shelter_name, sp.city as shelter_city,
      sp.phone AS vet_phone, sp.shelter_id AS vet_user_id,
-     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id AND pp.is_primary = 1 LIMIT 1) as pet_photo
+     (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id ORDER BY pp.is_primary DESC, pp.photo_id ASC LIMIT 1) as pet_photo
      FROM adoption_applications aa
      JOIN pets p ON aa.pet_id = p.pet_id
      JOIN shelter_profiles sp ON aa.shelter_id = sp.shelter_id

@@ -48,23 +48,13 @@ include __DIR__ . '/../../includes/header.php';
         </div>
     </div>
 
-    <div class="grid-2" style="gap:16px">
-        <div class="form-group">
-            <label class="form-label">Gender</label>
-            <select name="sex" class="form-control">
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Unknown">Unknown</option>
-            </select>
-        </div>
-        <div class="form-group">
-            <label class="form-label">Size</label>
-            <select name="size" class="form-control">
-                <?php foreach (['Tiny','Small','Medium','Large','Giant'] as $s): ?>
-                <option value="<?= $s ?>" <?= $s === 'Medium' ? 'selected':'' ?>><?= $s ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
+    <div class="form-group">
+        <label class="form-label">Gender</label>
+        <select name="sex" class="form-control">
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Unknown">Unknown</option>
+        </select>
     </div>
 
     <div class="form-group">
@@ -178,7 +168,11 @@ async function submitAddPet(form) {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Posting…';
 
     try {
-        const res = await fetch('<?= APP_URL ?>/pages/shelter/api/pets.php?action=add', { ... });        
+        const res = await fetch('<?= APP_URL ?>/api/pets.php?action=add', {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: fd
+        });
         const text = await res.text();
         let data;
         try {

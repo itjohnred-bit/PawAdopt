@@ -57,7 +57,6 @@ switch ($action) {
 
         if (!empty($_GET['species']))  { $where[] = 'p.species = ?';  $params[] = $_GET['species']; }
         if (!empty($_GET['sex']))      { $where[] = 'p.sex = ?';      $params[] = $_GET['sex']; }
-        if (!empty($_GET['size']))     { $where[] = 'p.size = ?';     $params[] = $_GET['size']; }
         if (!empty($_GET['city']))     { $where[] = 'sp.city LIKE ?'; $params[] = '%'.$_GET['city'].'%'; }
         if (!empty($_GET['search']))   {
             $where[] = '(p.name LIKE ? OR p.breed LIKE ? OR p.description LIKE ?)';
@@ -82,7 +81,7 @@ switch ($action) {
 
         $pets = $db->fetchAll(
             "SELECT p.*, sp.shelter_name, sp.city as shelter_city,
-                    (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id AND pp.is_primary = 1 LIMIT 1) as primary_photo
+                    (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id ORDER BY pp.is_primary DESC, pp.photo_id ASC LIMIT 1) as primary_photo
              FROM pets p
              JOIN shelter_profiles sp ON p.shelter_id = sp.shelter_id
              WHERE $whereStr
@@ -145,7 +144,7 @@ switch ($action) {
              VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             [
                 $user['user_id'], $name, $_POST['species'] ?? 'Dog', trim($_POST['breed'] ?? ''), 
-                (int)($_POST['age_months'] ?? 0), $_POST['sex'] ?? 'Unknown', $_POST['size'] ?? 'Medium', 
+                (int)($_POST['age_months'] ?? 0), $_POST['sex'] ?? 'Unknown', 'Medium',
                 trim($_POST['color'] ?? ''), trim($_POST['temperament'] ?? ''), trim($_POST['medical_notes'] ?? ''), 
                 trim($_POST['description'] ?? ''), $certPath
             ]
@@ -178,7 +177,7 @@ switch ($action) {
             if (!$owner) { jsonError('Not your pet listing.', 403); break; }
         }
 
-        $fields = ['name','species','breed','sex','size','color','temperament','medical_notes','description','status'];
+        $fields = ['name','species','breed','sex','color','temperament','medical_notes','description','status'];
         $sets = []; $params = [];
         foreach ($fields as $f) {
             if (isset($_POST[$f])) { $sets[] = "$f = ?"; $params[] = trim($_POST[$f]); }
@@ -201,10 +200,18 @@ switch ($action) {
 
         if (!empty($_FILES['photos'])) {
             $files = $_FILES['photos'];
+            $hasPrimary = $db->fetch(
+                "SELECT photo_id FROM pet_photos WHERE pet_id = ? AND is_primary = 1 LIMIT 1",
+                [$petId]
+            );
+            $isPrimary = $hasPrimary ? 0 : 1;
             for ($i = 0; $i < count($files['name']); $i++) {
                 if ($files['error'][$i] === UPLOAD_ERR_OK) {
                     $url = uploadImage(['name'=>$files['name'][$i],'type'=>$files['type'][$i],'tmp_name'=>$files['tmp_name'][$i],'error'=>$files['error'][$i],'size'=>$files['size'][$i]], 'pets');
-                    if ($url) $db->execute("INSERT INTO pet_photos (pet_id, photo_url, is_primary) VALUES (?,?,0)", [$petId, $url]);
+                    if ($url) {
+                        $db->execute("INSERT INTO pet_photos (pet_id, photo_url, is_primary) VALUES (?,?,?)", [$petId, $url, $isPrimary]);
+                        $isPrimary = 0;
+                    }
                 }
             }
         }
@@ -228,7 +235,7 @@ switch ($action) {
         if ($user['role'] !== 'SHELTER') { jsonError('Shelter only.', 403); break; }
         $pets = $db->fetchAll(
             "SELECT p.*,
-             (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id AND pp.is_primary = 1 LIMIT 1) as primary_photo,
+             (SELECT pp.photo_url FROM pet_photos pp WHERE pp.pet_id = p.pet_id ORDER BY pp.is_primary DESC, pp.photo_id ASC LIMIT 1) as primary_photo,
              (SELECT COUNT(*) FROM adoption_applications aa WHERE aa.pet_id = p.pet_id) as app_count
              FROM pets p
              WHERE p.shelter_id = ?

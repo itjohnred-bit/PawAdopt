@@ -5,7 +5,7 @@
  * POST api/ui-background.php   (multipart: background=<file>, csrf_token=...)
  *
  * Hardening
- *   • requireLogin() — the request needs a session, not just the page.
+ *   • Allowed roles are enforced: adopters, shelters and veterinary accounts.
  *   • CSRF token required.
  *   • Size cap 4 MB (checked before any decode).
  *   • Real type decided by getimagesize()/finfo magic bytes, never the
@@ -18,7 +18,7 @@
 
 require_once __DIR__ . '/../includes/functions.php';
 startSession();
-requireLogin();
+requireAnyRole(['ADOPTER', 'SHELTER', 'VETERINARY']);
 
 header('Content-Type: application/json; charset=UTF-8');
 
