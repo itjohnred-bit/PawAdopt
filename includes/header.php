@@ -94,7 +94,6 @@ if ($role === 'ADOPTER') {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/dark-mode.css">
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/layout-fix.css?v=2">
-    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/user-theme.css">
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/pawadopt-theme.css?v=1">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="<?= APP_URL ?>/assets/js/ui-customization.js"></script>
@@ -287,7 +286,8 @@ if ($role === 'ADOPTER') {
             align-items: center; justify-content: center; font-size: 12px;
         }
     </style>
-    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/restyle.css?v=6">
+    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/restyle.css?v=7">
+    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/user-theme.css?v=2">
 </head>
 <body class="<?= (in_array($role, ['SHELTER', 'VETERINARY', 'ADOPTER'], true)) ? 'pa-restyle theme-' . $paVariant . ' pa-page-' . $paPageKey : '' ?><?= $role === 'ADOPTER' ? ' pa-role-adopter' : '' ?> pa-user-theme<?= !empty($paUiSettings['bg_image_url']) ? ' has-bg-image' : '' ?><?= !empty($paUiSettings['bg_blur']) ? ' blur-on' : '' ?><?= !empty($paUiSettings['large_text']) ? ' large-text' : '' ?><?= $paUiDarkHeader ? ' dark-header' : '' ?>" data-header-texture="<?= htmlspecialchars((string) $paUiSettings['header_texture'], ENT_QUOTES, 'UTF-8') ?>" data-sidebar-texture="<?= htmlspecialchars((string) $paUiSettings['sidebar_texture'], ENT_QUOTES, 'UTF-8') ?>">
 <style id="paUserTheme">:root{<?= $paUiCss ?>}</style>

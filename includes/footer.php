@@ -235,7 +235,7 @@ aside.sidebar::before {
     sidebar.appendChild(closeBtn);
 
     var openBtn = document.getElementById('sbOpenBtn');
-    var KEY = 'pawadopt_sidebar_closed';
+    var KEY = 'pawadopt_sidebar_closed_<?= (int) ($currentUser['user_id'] ?? 0) ?>';
     var drawerQuery = window.matchMedia('(max-width: 1024px)');
     var isDrawer = document.body.classList.contains('pa-restyle') ||
                    drawerQuery.matches;
@@ -244,7 +244,7 @@ aside.sidebar::before {
     function applyState(closed) {
         sidebar.classList.toggle('collapsed', closed);
         document.body.classList.toggle('sidebar-closed', closed);
-        /* drawer mode (adopter/shelter) is driven by pa-drawer-open */
+        /* Styled dashboards use drawer state at every screen size. */
         sidebar.classList.toggle('pa-drawer-open', !closed && isDrawer);
         document.body.classList.toggle('pa-drawer-open', !closed && isDrawer);
         if (openBtn) { openBtn.classList.toggle('show', closed); }

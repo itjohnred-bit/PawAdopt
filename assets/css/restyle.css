@@ -691,21 +691,7 @@ body.pa-restyle .header-actions { gap: 10px; }
 @media (min-width: 1025px) {
     body.pa-restyle .sidebar,
     body.pa-restyle aside.sidebar {
-        left: 0 !important;
         width: 260px !important;
-    }
-
-    body.pa-restyle .main-content,
-    body.pa-restyle.sidebar-closed .main-content,
-    body.pa-restyle .page-wrap,
-    body.pa-restyle .content-area {
-        margin: 70px 0 0 260px !important;
-        width: calc(100% - 260px) !important;
-        max-width: none;
-    }
-
-    body.pa-restyle #sbOpenBtn {
-        display: none !important;
     }
 }
 

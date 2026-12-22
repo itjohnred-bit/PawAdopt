@@ -41,7 +41,7 @@ services:
       - key: DB_PORT
         value: "3306"
       - key: DB_NAME
-        sync: false          # e.g. defaultdb on Aiven
+        value: defaultdb      # Aiven's default database; override for a custom schema
       - key: DB_USER
         sync: false          # least-privilege runtime user (NOT root/admin)
       - key: DB_PASS

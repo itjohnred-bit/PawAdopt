@@ -31,7 +31,7 @@ try {
     $posts   = pa_community_posts($db, $filter === 'ALL' ? 'all' : $filter, 30, 0);
     $reports = $isAdmin ? pa_community_open_reports($db) : [];
 } catch (Throwable $e) {
-    error_log('PawAdopt community page: ' . $e->getMessage());
+    error_log('PawAdopt community page (database ' . DB_NAME . '): ' . $e->getMessage());
     $posts   = [];
     $reports = [];
     $communityLoadError = true;

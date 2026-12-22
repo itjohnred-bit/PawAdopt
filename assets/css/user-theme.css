@@ -18,6 +18,16 @@ body.pa-user-theme {
     background-attachment: fixed;
 }
 
+/* User-selected backgrounds override role/page defaults on styled dashboards. */
+html body.pa-user-theme.pa-restyle {
+    background-color: var(--pa-bg, #f4f7f6);
+    background-image: var(--pa-bg-image, none);
+    background-size: var(--pa-bg-size, cover);
+    background-repeat: var(--pa-bg-repeat, no-repeat);
+    background-position: center center;
+    background-attachment: fixed;
+}
+
 /* Soft radial vignette (the "radial blur" look of a photo backdrop) */
 body.pa-user-theme.has-bg-image::before {
     content: '';

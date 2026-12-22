@@ -18,7 +18,7 @@ pa_timing_mark('database_config_start');
  * Required variables:
  *   DB_HOST   MySQL/MariaDB hostname            (e.g. your-db-host.aivencloud.com)
  *   DB_PORT   MySQL/MariaDB port                (default 3306)
- *   DB_NAME   Database name                     (default pawadopt)
+ *   DB_NAME   Database name                     (default defaultdb)
  *   DB_USER   Database username                 (required — no default)
  *   DB_PASS   Database password                 (required for production)
  *
@@ -52,7 +52,7 @@ if (DB_HOST === '') {
     die(json_encode(['error' => 'Database is not configured. Set the DB_* environment variables (see .env.example / DEPLOY.md).']));
 }
 define('DB_PORT', (string) $pa_env('DB_PORT', '3306'));
-define('DB_NAME', (string) $pa_env('DB_NAME', 'pawadopt'));
+define('DB_NAME', (string) $pa_env('DB_NAME', 'defaultdb'));
 define('DB_USER', (string) $pa_env('DB_USER', ''));            // no default user
 define('DB_PASS', (string) $pa_env('DB_PASS', ''));            // no default password
 
