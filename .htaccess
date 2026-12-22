@@ -30,6 +30,18 @@ ServerSignature Off
     RewriteRule ^server-status(?:/|$) - [F,L]
     RewriteCond %{REQUEST_METHOD} !^(GET|POST|HEAD|OPTIONS)$ [NC]
     RewriteRule ^ - [F,L]
+
+    # Keep public PHP pages and API endpoints extensionless in the address bar.
+    # 308 preserves methods and request bodies for existing POST links.
+    RewriteRule ^pages/community(?:\.php)?$ community [R=308,L]
+    RewriteRule ^community\.php$ community [R=308,L]
+    RewriteRule ^((?:pages|api)/.+|about|health|index|login|500)\.php$ $1 [R=308,L]
+
+    # Resolve extensionless public routes to their existing PHP files.
+    RewriteCond %{DOCUMENT_ROOT}/pages/community.php -f
+    RewriteRule ^community$ pages/community.php [END]
+    RewriteCond %{REQUEST_FILENAME}.php -f
+    RewriteRule ^((?:pages|api)/.+|about|health|index|login|500)$ $1.php [END]
 </IfModule>
 
 # Protect config directory
