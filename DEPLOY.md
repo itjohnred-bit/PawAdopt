@@ -44,14 +44,15 @@ need host, port, database name, user, password):
 
    ```
    1. sql/pawadopt.sql                      (base schema: users, pets, applications, ...)
-   2. sql/appointments.sql
-   3. sql/feedback_reports.sql
-   4. sql/password_reset_otps.sql
-   5. sql/account_deletion_requests.sql
-   6. sql/user_prefs.sql                    (fixed to skip legacy table when absent)
-   7. sql/security_hardening.sql            (ownership + duplicate-prevention indexes)
-   8. sql/adoption_validated_status.sql     (Under Review / Validated application status)
-   9. sql/ui_customization.sql              (per-user UI customization columns)
+   2. sql/community.sql                     (community posts, comments, reports)
+   3. sql/appointments.sql
+   4. sql/feedback_reports.sql
+   5. sql/password_reset_otps.sql
+   6. sql/account_deletion_requests.sql
+   7. sql/user_prefs.sql                    (fixed to skip legacy table when absent)
+   8. sql/security_hardening.sql            (ownership + duplicate-prevention indexes)
+   9. sql/adoption_validated_status.sql     (Under Review / Validated application status)
+  10. sql/ui_customization.sql              (per-user UI customization columns)
    ```
 
    All files are idempotent / safe to re-run. Migrations were validated on

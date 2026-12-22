@@ -160,7 +160,7 @@ include __DIR__ . '/../../includes/header.php';
             </div>
             <?php else: ?>
             <p style="font-size:.9rem;color:var(--gray-mid);margin-bottom:16px">Ready to give <?= sanitize($pet['name']) ?> a forever home? Submit your adoption application!</p>
-            <button onclick="openModal('adoptModal')" class="btn btn-primary btn-block btn-lg">
+            <button onclick="openAdoptionModal()" class="btn btn-primary btn-block btn-lg">
                 <i class="fas fa-paw"></i> Apply to Adopt
             </button>
             <?php endif; ?>
@@ -192,14 +192,14 @@ include __DIR__ . '/../../includes/header.php';
                 </label>
                 <p id="privacyConsentError" role="alert" hidden style="color:#b91c1c;margin:0 0 14px">Consent is required before you can fill out the application.</p>
                 <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap">
-                    <button type="button" class="btn btn-secondary" onclick="closeModal('adoptModal')">Cancel</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeAdoptionModal()">Cancel</button>
                     <button type="button" class="btn btn-primary" onclick="acceptPrivacyConsent()">Agree and Continue</button>
                 </div>
             </div>
         </div>
         <div class="modal-header">
             <h2 class="modal-title">🐾 Adoption Application: <?= sanitize($pet['name']) ?></h2>
-            <button class="modal-close" onclick="closeModal('adoptModal')">&times;</button>
+            <button type="button" class="modal-close" onclick="closeAdoptionModal()">&times;</button>
         </div>
 
         <div class="wizard-progress" style="padding: 20px; background: #f8f9fa; border-bottom: 1px solid #eee;">
@@ -344,8 +344,8 @@ include __DIR__ . '/../../includes/header.php';
         </form>
 
         <div class="modal-footer" style="display: flex; justify-content: space-between;">
-            <button type="button" class="btn btn-secondary" id="prevBtn" onclick="changeStep(-1)" style="display:none;" disabled>Previous</button>
-            <button type="button" class="btn btn-primary" id="nextBtn" onclick="changeStep(1)" disabled>Next Section</button>
+            <button type="button" class="btn btn-secondary" id="prevBtn" onclick="adoptionChangeStep(-1)" style="display:none;" disabled>Previous</button>
+            <button type="button" class="btn btn-primary" id="nextBtn" onclick="adoptionChangeStep(1)" disabled>Next Section</button>
         </div>
     </div>
 </div>
@@ -378,7 +378,7 @@ document.addEventListener("DOMContentLoaded", () => {
     form.addEventListener("change", clearWizardFieldError);
 });
 
-function changeStep(stepDirection) {
+function adoptionChangeStep(stepDirection) {
     if (document.getElementById("privacyConsentValue").value !== "1") {
         showPrivacyConsentPrompt();
         return;
@@ -645,20 +645,19 @@ async function submitAdoptionApp(petId, form) {
     }
 }
 
-function openModal(id) { 
-    const modal = document.getElementById(id);
-    if (modal) {
-        modal.style.display = 'block';
-        if (id === 'adoptModal') showPrivacyConsentPrompt();
-    }
+function openAdoptionModal() {
+    const modal = document.getElementById("adoptModal");
+    if (!modal) return;
+    modal.style.display = "";
+    modal.classList.add("show");
+    showPrivacyConsentPrompt();
 }
 
-function closeModal(modalId) {
-    const modal = document.getElementById(modalId);
-    if (modal) {
-        modal.classList.remove('show'); 
-        modal.style.display = 'none';  
-    }
+function closeAdoptionModal() {
+    const modal = document.getElementById("adoptModal");
+    if (!modal) return;
+    modal.classList.remove("show");
+    modal.style.display = "none";
 }
 
 function switchGalleryImage(url, img) {

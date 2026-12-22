@@ -336,7 +336,7 @@ function appStatusBadgeClass(string $status): string {
                             </div>
                             <div class="vd-info__row">
                                 <span class="vd-info__k">Status</span>
-                                <span class="vd-info__v"><?= sanitize($status) ?></span>
+                                <span class="vd-info__v" data-app-status><?= sanitize($status) ?></span>
                             </div>
                             <div class="vd-info__row">
                                 <span class="vd-info__k">Submitted</span>
@@ -428,48 +428,14 @@ function appStatusBadgeClass(string $status): string {
     </div>
 <?php endif; ?>
 
-<!-- Review Modal -->
-<div class="modal fade" id="reviewModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="border-radius:16px;overflow:hidden;border:none;box-shadow:0 20px 60px rgba(0,0,0,.2);">
-            <div class="modal-header" style="background:#f8fbf9;border-bottom:1px solid #eee;">
-                <h5 class="modal-title" id="reviewModalTitle">Review Application</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-
-            <div class="modal-body">
-                <p id="reviewModalPrompt" class="mb-3 text-muted">
-                    Confirm this review action.
-                </p>
-
-                <div class="form-group">
-                    <label for="decisionNote" class="form-label">Decision Note (optional)</label>
-                    <textarea id="decisionNote"
-                              class="form-control"
-                              rows="4"
-                              placeholder="Add a short explanation for your decision..."></textarea>
-                </div>
-            </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="confirmReviewBtn">
-                    Confirm
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
 <script>
 (function () {
     'use strict';
 
     const CURRENT_PATH = window.location.pathname;
     const API_BASE     = CURRENT_PATH.replace(/\/pages\/.*$/, '/api/');
+    const CAN_SCHEDULE_AFTER_VALIDATION = <?= json_encode(strtoupper((string) $user['role']) === 'VETERINARY') ?>;
 
-    let reviewAppId         = null;
-    let reviewStatus        = null;
     let isSubmittingReview = false;
 
     function escapeHtml(str) {
@@ -515,30 +481,6 @@ function appStatusBadgeClass(string $status): string {
             'box-shadow:0 8px 24px rgba(0,0,0,.18);font-family:inherit;';
         document.body.appendChild(el);
         setTimeout(() => el.remove(), 3500);
-    }
-
-    function getModal(id) {
-        const el = $(id);
-        if (!el) {
-            console.error('Modal element not found:', id);
-            return null;
-        }
-        if (typeof bootstrap === 'undefined' || !bootstrap.Modal) {
-            console.error('Bootstrap 5 JS is not loaded — falling back to manual show.');
-            return {
-                show() {
-                    el.style.display = 'block';
-                    el.classList.add('show');
-                    document.body.classList.add('modal-open');
-                },
-                hide() {
-                    el.style.display = 'none';
-                    el.classList.remove('show');
-                    document.body.classList.remove('modal-open');
-                }
-            };
-        }
-        return bootstrap.Modal.getOrCreateInstance(el);
     }
 
     function updateCardStatusUI(appId, status) {
@@ -591,77 +533,53 @@ function appStatusBadgeClass(string $status): string {
         return res;
     }
 
-    function showReviewModal(appId, status) {
-        reviewAppId  = Number(appId) || 0;
-        reviewStatus = status;
+    async function validateApplication(appId) {
+        if (!appId || isSubmittingReview) return;
+        if (!window.confirm('Validate this adoption application?')) return;
 
-        const modal   = getModal('reviewModal');
-        if (!modal) {
-            alert('Cannot open review modal — required markup missing.');
-            return;
-        }
-        const title   = $('reviewModalTitle');
-        const prompt  = $('reviewModalPrompt');
-        const noteEl  = $('decisionNote');
-        const confirm = $('confirmReviewBtn');
-
-        if (noteEl) noteEl.value = '';
-        if (confirm) confirm.disabled = false;
-
-        title.textContent = '✅ Validate Application';
-        prompt.textContent = 'Mark this adoption application as validated?';
-        confirm.textContent = 'Validate Application';
-        confirm.classList.remove('btn-primary', 'btn-danger');
-        confirm.classList.add('btn-success');
-
-        modal.show();
-    }
-
-    async function submitReview() {
-        if (!reviewAppId || !reviewStatus || isSubmittingReview) return;
-
-        const note    = (($('decisionNote') || {}).value || '').trim();
-        const appId   = reviewAppId;
-        const status  = reviewStatus;
-        const confirm = $('confirmReviewBtn');
-
-        const originalText = confirm ? confirm.textContent : '';
+        const validateButtons = document.querySelectorAll(
+            '[data-action="validate"][data-app-id="' + appId + '"]'
+        );
         isSubmittingReview = true;
-        if (confirm) {
-            confirm.disabled = true;
-            confirm.textContent = 'Processing...';
-        }
+        validateButtons.forEach(button => { button.disabled = true; });
 
         try {
-            const modal = getModal('reviewModal');
-            if (modal) modal.hide();
-
             const res = await apiRequest({
                 action: 'review',
                 application_id: appId,
-                status: status,
-                decision_note: note
+                status: 'Validated',
+                decision_note: ''
             });
 
             if (res && res.success) {
-                updateCardStatusUI(appId, status);
-                showToast('Application ' + status + ' ✓', 'success');
-                setTimeout(() => window.location.reload(), 600);
+                updateCardStatusUI(appId, 'Validated');
+                const detailModal = document.getElementById('vdModal' + appId);
+                const statusNode = detailModal?.querySelector('[data-app-status]');
+                if (statusNode) statusNode.textContent = 'Validated';
+                detailModal?.querySelectorAll('[data-action="validate"], [data-action="under-review"]')
+                    .forEach(button => button.remove());
+                showToast('Application validated ✓', 'success');
+
+                if (CAN_SCHEDULE_AFTER_VALIDATION) {
+                    const scheduleButton = detailModal?.querySelector('[data-open-schedule]');
+                    if (scheduleButton) {
+                        scheduleButton.click();
+                    } else {
+                        showToast('Application validated, but appointment scheduling is unavailable.', 'error');
+                    }
+                }
                 return true;
             }
 
             showToast((res && res.message) || 'Failed to update application.', 'error');
             return false;
         } catch (e) {
-            console.error('submitReview error:', e);
+            console.error('validateApplication error:', e);
             showToast('Network error: ' + (e.message || e), 'error');
             return false;
         } finally {
             isSubmittingReview = false;
-            if (confirm) {
-                confirm.disabled = false;
-                confirm.textContent = originalText;
-            }
+            validateButtons.forEach(button => { button.disabled = false; });
         }
     }
 
@@ -688,8 +606,6 @@ function appStatusBadgeClass(string $status): string {
         }
     }
 
-    window.showReviewModal         = showReviewModal;
-    window.submitReview            = submitReview;
     window.markUnderReviewManually = markUnderReviewManually;
 
     document.addEventListener('click', function (event) {
@@ -706,25 +622,10 @@ function appStatusBadgeClass(string $status): string {
         }
         if (action === 'validate') {
             event.preventDefault();
-            showReviewModal(appId, 'Validated');
+            validateApplication(appId);
             return;
         }
     });
-
-    const confirmBtn = $('confirmReviewBtn');
-    if (confirmBtn) confirmBtn.addEventListener('click', submitReview);
-
-    const reviewModalEl = $('reviewModal');
-    if (reviewModalEl) {
-        reviewModalEl.addEventListener('hidden.bs.modal', () => {
-            if (!isSubmittingReview) {
-                reviewAppId  = null;
-                reviewStatus = null;
-                const note = $('decisionNote');
-                if (note) note.value = '';
-            }
-        });
-    }
 })();
 </script>
 
