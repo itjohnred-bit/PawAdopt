@@ -49,6 +49,14 @@ function pa_security_headers(): void {
     }
 }
 
+function pa_client_ip(): string {
+    $ip = (string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '');
+    if (filter_var($ip, FILTER_VALIDATE_IP)) {
+        return $ip;
+    }
+    return 'unknown';
+}
+
 function pa_same_origin(): bool {
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
     $referer = $_SERVER['HTTP_REFERER'] ?? '';
@@ -59,13 +67,6 @@ function pa_same_origin(): bool {
         if (isset($parts['host']) && strcasecmp($parts['host'], $host) === 0) return true;
     }
 
-    function pa_client_ip(): string {
-        $ip = (string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '');
-        if (filter_var($ip, FILTER_VALIDATE_IP)) {
-            return $ip;
-        }
-        return 'unknown';
-    }
     return false;
 }
 
