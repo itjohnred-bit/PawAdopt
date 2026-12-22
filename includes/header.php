@@ -163,16 +163,27 @@ if ($role === 'ADOPTER') {
             position: fixed;
             top: 0;
             right: 0;
-            width: calc(100% - var(--sidebar-width));
+            left: 0;
+            width: 100%;
             height: 70px;
             background: #fff;
             display: flex;
             align-items: center;
-            justify-content: flex-end;
+            justify-content: space-between;
             padding: 0 30px;
             border-bottom: 1px solid #eee;
             z-index: 999;
             box-sizing: border-box;
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            min-width: 230px;
+        }
+
+        .header-brand .pawadopt-logo {
+            font-size: 26px;
         }
 
         .header-actions { display: flex; align-items: center; gap: 20px; }
@@ -300,6 +311,9 @@ if ($role === 'ADOPTER') {
 
     <div style="flex: 1; display: flex; flex-direction: column;">
         <header class="top-header">
+            <a href="<?= $basePath ?>/index.php" class="header-brand" aria-label="Paw-Adopt home">
+                <span class="pawadopt-logo" aria-label="Paw-Adopt"><span class="paw-word">Paw</span><span class="adopt-word">adopt</span><i class="fas fa-paw"></i></span>
+            </a>
             <div class="header-actions">
                 <a href="<?= $msgUrl ?>" class="icon-btn">
                     <i class="fas fa-envelope"></i>

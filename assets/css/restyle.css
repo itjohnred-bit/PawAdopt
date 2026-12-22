@@ -613,7 +613,7 @@ body.pa-restyle .admin-wrapper {
 body.pa-restyle .sidebar,
 body.pa-restyle aside.sidebar {
     position: fixed !important;
-    top: 0 !important;
+    top: 70px !important;
     bottom: 0 !important;
     left: -300px !important;
     width: 280px !important;
@@ -688,6 +688,27 @@ body.pa-restyle .pa-page { width: 100%; max-width: 100%; box-sizing: border-box;
 body.pa-restyle .page-title { white-space: normal; }
 body.pa-restyle .header-actions { gap: 10px; }
 
+@media (min-width: 1025px) {
+    body.pa-restyle .sidebar,
+    body.pa-restyle aside.sidebar {
+        left: 0 !important;
+        width: 260px !important;
+    }
+
+    body.pa-restyle .main-content,
+    body.pa-restyle.sidebar-closed .main-content,
+    body.pa-restyle .page-wrap,
+    body.pa-restyle .content-area {
+        margin: 70px 0 0 260px !important;
+        width: calc(100% - 260px) !important;
+        max-width: none;
+    }
+
+    body.pa-restyle #sbOpenBtn {
+        display: none !important;
+    }
+}
+
 /* Nothing may force horizontal scroll — cards shrink, tables scroll inside */
 body.pa-restyle .card,
 body.pa-restyle .stat-card,
@@ -715,6 +736,9 @@ body.pa-restyle .icon-btn.pa-signout {
     body.pa-restyle .main-content { padding: 14px 12px 20px; }
     body.pa-restyle .user-pill span { display: none; }
     body.pa-restyle .header-actions { gap: 8px; }
+    body.pa-restyle .top-header { padding: 0 12px; }
+    body.pa-restyle .header-brand { min-width: 0; }
+    body.pa-restyle .header-brand .pawadopt-logo { font-size: 20px; }
 }
 
 /* Safe-area padding for notched phones */

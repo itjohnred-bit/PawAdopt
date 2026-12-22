@@ -11,10 +11,10 @@ body:not(.pa-restyle) .admin-wrapper { --sidebar-width: 260px !important; }
 body:not(.pa-restyle) .sidebar {
     width: 260px !important;
     position: fixed !important;
-    top: 0;
+    top: 70px;
     left: 0;
     bottom: 0;
-    height: 100vh !important;   /* extended full height */
+    height: calc(100vh - 70px) !important;
     overflow-y: auto;           /* its own scroll — Reports reachable */
     z-index: 1200 !important;
     background: #ffffff !important;
