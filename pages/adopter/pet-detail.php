@@ -180,9 +180,26 @@ include __DIR__ . '/../../includes/header.php';
 
 <div id="adoptModal" class="modal">
     <div class="modal-content" style="max-width: 850px; width: 95%; height: 90vh; display: flex; flex-direction: column;">
+        <div id="privacyConsentPrompt" role="dialog" aria-modal="true" aria-labelledby="privacyConsentTitle"
+             style="position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.72);">
+            <div style="width:min(100%,560px);max-height:100%;overflow:auto;background:#fff;border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+                <h2 id="privacyConsentTitle" style="margin:0 0 12px;color:#0f766e">Privacy consent</h2>
+                <p>Please review this before filling out the adoption application. Your application details and proof of income will be shared with the responsible shelter and veterinary reviewers so they can assess your application and contact you about this adoption.</p>
+                <p>Your information will be handled for adoption review and follow-up. You must consent to continue.</p>
+                <label style="display:flex;align-items:flex-start;gap:10px;margin:18px 0">
+                    <input type="checkbox" id="privacyConsentCheck" style="margin-top:5px">
+                    <span>I have read this notice and consent to the use and sharing of my application information for these purposes.</span>
+                </label>
+                <p id="privacyConsentError" role="alert" hidden style="color:#b91c1c;margin:0 0 14px">Consent is required before you can fill out the application.</p>
+                <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('adoptModal')">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="acceptPrivacyConsent()">Agree and Continue</button>
+                </div>
+            </div>
+        </div>
         <div class="modal-header">
             <h2 class="modal-title">🐾 Adoption Application: <?= sanitize($pet['name']) ?></h2>
-            <button class="modal-close" onclick="closeModal(event, 'adoptModal')">&times;</button>
+            <button class="modal-close" onclick="closeModal('adoptModal')">&times;</button>
         </div>
 
         <div class="wizard-progress" style="padding: 20px; background: #f8f9fa; border-bottom: 1px solid #eee;">
@@ -203,6 +220,8 @@ include __DIR__ . '/../../includes/header.php';
         <form id="adoptionWizardForm" style="flex: 1; overflow-y: auto; padding: 30px;">
             <input type="hidden" name="pet_id" value="<?= $pet['pet_id'] ?>">
             <input type="hidden" name="action" value="submit">
+            <input type="hidden" name="privacy_consent" id="privacyConsentValue" value="">
+            <fieldset id="adoptionWizardFields" disabled style="border:0;padding:0;margin:0;min-width:0">
             <div id="wizardValidationErrors" role="alert" aria-live="assertive" hidden
                  style="padding:12px 16px;margin-bottom:18px;border:1px solid #fca5a5;border-radius:10px;background:#fef2f2;color:#991b1b"></div>
             
@@ -319,19 +338,14 @@ include __DIR__ . '/../../includes/header.php';
                         <label>Why do you want to adopt <?= sanitize($pet['name']) ?>?</label>
                         <textarea name="why_adopt" class="form-control" rows="4" minlength="20" maxlength="2000" required></textarea>
                     </div>
-                    <div class="form-group" style="text-align:left;margin-top:18px">
-                        <label style="display:flex;align-items:flex-start;gap:10px">
-                            <input type="checkbox" name="privacy_consent" value="1" required style="margin-top:5px">
-                            <span>I consent to PawAdopt collecting and sharing the information and documents in this application with the responsible shelter and veterinary reviewers so they can assess and contact me about this adoption. I understand this information will be handled for that purpose.</span>
-                        </label>
-                    </div>
                 </div>
             </div>
+            </fieldset>
         </form>
 
         <div class="modal-footer" style="display: flex; justify-content: space-between;">
-            <button type="button" class="btn btn-secondary" id="prevBtn" onclick="changeStep(-1)" style="display:none;">Previous</button>
-            <button type="button" class="btn btn-primary" id="nextBtn" onclick="changeStep(1)">Next Section</button>
+            <button type="button" class="btn btn-secondary" id="prevBtn" onclick="changeStep(-1)" style="display:none;" disabled>Previous</button>
+            <button type="button" class="btn btn-primary" id="nextBtn" onclick="changeStep(1)" disabled>Next Section</button>
         </div>
     </div>
 </div>
@@ -365,6 +379,10 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 function changeStep(stepDirection) {
+    if (document.getElementById("privacyConsentValue").value !== "1") {
+        showPrivacyConsentPrompt();
+        return;
+    }
     if (stepDirection > 0 && !validateWizardStep(window.currentStep)) return;
     if (stepDirection === 1 && window.currentStep === window.totalSteps) {
         const form = document.getElementById("adoptionWizardForm");
@@ -426,7 +444,7 @@ function validateWizardStep(step) {
     }
 
     if (issues.length) {
-        summary.innerHTML = `<strong>Please fix the following before continuing:</strong><ul style="margin:8px 0 0;padding-left:22px">${issues.map(issue => `<li>${escapeWizardText(issue)}</li>`).join("")}</ul>`;
+        summary.innerHTML = `<strong>Complete Section ${step} before continuing. Fix the following:</strong><ul style="margin:8px 0 0;padding-left:22px">${issues.map(issue => `<li>${escapeWizardText(issue)}</li>`).join("")}</ul>`;
         summary.hidden = false;
         const firstInvalid = fields.find(field => field.getAttribute("aria-invalid") === "true");
         firstInvalid?.focus();
@@ -469,6 +487,43 @@ function updateStepUI() {
 
     document.getElementById("prevBtn").style.display = window.currentStep === 1 ? "none" : "block";
     document.getElementById("nextBtn").innerText = window.currentStep === window.totalSteps ? "Submit Application 🐾" : "Next Section";
+}
+
+function showPrivacyConsentPrompt() {
+    const prompt = document.getElementById("privacyConsentPrompt");
+    const fields = document.getElementById("adoptionWizardFields");
+    const consentCheck = document.getElementById("privacyConsentCheck");
+    const consentValue = document.getElementById("privacyConsentValue");
+    const nextButton = document.getElementById("nextBtn");
+    const previousButton = document.getElementById("prevBtn");
+    const consentError = document.getElementById("privacyConsentError");
+
+    prompt.style.display = "flex";
+    prompt.hidden = false;
+    fields.disabled = true;
+    consentCheck.checked = false;
+    consentValue.value = "";
+    consentError.hidden = true;
+    nextButton.disabled = true;
+    previousButton.disabled = true;
+    consentCheck.focus();
+}
+
+function acceptPrivacyConsent() {
+    const consentCheck = document.getElementById("privacyConsentCheck");
+    if (!consentCheck.checked) {
+        document.getElementById("privacyConsentError").hidden = false;
+        consentCheck.focus();
+        return;
+    }
+
+    document.getElementById("privacyConsentValue").value = "1";
+    document.getElementById("privacyConsentPrompt").hidden = true;
+    document.getElementById("adoptionWizardFields").disabled = false;
+    document.getElementById("nextBtn").disabled = false;
+    document.getElementById("prevBtn").disabled = false;
+    updateStepUI();
+    document.querySelector("#section-1 input:not([type=hidden]):not(:disabled), #section-1 select:not(:disabled)")?.focus();
 }
 
 function toggleAppType(val) {
@@ -592,7 +647,10 @@ async function submitAdoptionApp(petId, form) {
 
 function openModal(id) { 
     const modal = document.getElementById(id);
-    if (modal) modal.style.display = 'block';
+    if (modal) {
+        modal.style.display = 'block';
+        if (id === 'adoptModal') showPrivacyConsentPrompt();
+    }
 }
 
 function closeModal(modalId) {
