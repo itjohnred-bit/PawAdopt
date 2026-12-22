@@ -31,9 +31,10 @@ try {
     $posts   = pa_community_posts($db, $filter === 'ALL' ? 'all' : $filter, 30, 0);
     $reports = $isAdmin ? pa_community_open_reports($db) : [];
 } catch (Throwable $e) {
+    error_log('PawAdopt community page: ' . $e->getMessage());
     $posts   = [];
     $reports = [];
-    $migrationNeeded = true;
+    $communityLoadError = true;
 }
 
 include __DIR__ . '/../includes/header.php';
@@ -101,10 +102,10 @@ include __DIR__ . '/../includes/header.php';
         <?php if (!$canAll): ?>Community posts never display your email or phone number.<?php endif; ?></p>
     </div>
 
-    <?php if (!empty($migrationNeeded)): ?>
+    <?php if (!empty($communityLoadError)): ?>
     <div class="cm-card" style="border-color:#f59e0b;">
-        <strong>Community tables are not installed yet.</strong>
-        <p class="cm-hint">Run <code>sql/community.sql</code> against the database, then reload this page.</p>
+        <strong>Community could not be loaded.</strong>
+        <p class="cm-hint">Confirm the app's <code>DB_NAME</code> points to the database containing the community tables (shown as <code>defaultdb</code> in Aiven), then check the application logs for the database error.</p>
     </div>
     <?php endif; ?>
 
