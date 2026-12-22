@@ -52,7 +52,7 @@ include __DIR__ . '/../../includes/header.php';
                 <span class="fw-bold"><?= sanitize($u['username']) ?></span>
             </div>
         </td>
-        <td class="text-muted"><?= sanitize($u['email']) ?></td>
+        <td class="text-muted"><?= sanitize(maskEmail($u['email'])) ?></td>
         <td><?= statusBadge($u['role']) ?></td>
         <?php
             $needsApproval = in_array($u['role'], ['SHELTER', 'VETERINARY'], true);

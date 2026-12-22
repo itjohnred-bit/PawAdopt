@@ -213,6 +213,19 @@ function sanitize(string $input): string {
     return htmlspecialchars(trim($input), ENT_QUOTES, 'UTF-8');
 }
 
+function maskEmail(string $email): string {
+    $email = trim($email);
+    if ($email === '') return '';
+
+    $localPart = strstr($email, '@', true);
+    if ($localPart === false) $localPart = $email;
+
+    $length = strlen($localPart);
+    if ($length <= 4) return str_repeat('*', $length);
+
+    return str_repeat('*', $length - 4) . substr($localPart, -4);
+}
+
 function generateCsrfToken(): string {
     startSession();
     if (empty($_SESSION['csrf_token'])) {
