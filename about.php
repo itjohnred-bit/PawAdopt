@@ -226,7 +226,7 @@ footer{
 <!-- ================= NAVBAR ================= -->
 <div class="nav-wrap">
     <nav class="navbar">
-        <a class="logo" href="index.php">Paw<span>adopt</span> <small>🐾</small></a>
+        <a class="logo pawadopt-logo" href="index.php" aria-label="Paw-Adopt"><span class="paw-word">Paw</span><span class="adopt-word">adopt</span><i class="fas fa-paw"></i></a>
         <ul class="nav-links">
             <li><a href="index.php">Home</a></li>
             <li><a href="about.php">About Us</a></li>

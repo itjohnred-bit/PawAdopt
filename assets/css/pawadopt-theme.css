@@ -11,6 +11,45 @@
     --pa-font-base: 'Nunito', Arial, sans-serif;
 }
 
+.pawadopt-logo {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    line-height: 1;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.pawadopt-logo .paw-word {
+    font-family: 'Pacifico', cursive;
+    color: #7c0f0f;
+    font-size: 1.55em;
+    transform: rotate(-4deg) translateY(2px);
+    display: inline-block;
+}
+
+.pawadopt-logo .adopt-word {
+    font-family: 'Alfa Slab One', 'Cooper Black', serif;
+    color: #0d5423;
+    font-size: 1.15em;
+    letter-spacing: .5px;
+}
+
+.pawadopt-logo i {
+    color: #0d5423;
+    font-size: .55em;
+    margin-left: 2px;
+    transform: translateY(-4px);
+}
+
+.auth-logo .pawadopt-logo {
+    font-size: 32px;
+}
+
+.sidebar-brand .pawadopt-logo {
+    font-size: 24px;
+}
+
 html,
 body:not(.pa-user-theme) {
     font-family: var(--pa-font-base);

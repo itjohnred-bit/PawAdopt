@@ -151,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pawbo
         <!-- ── LOGIN PANEL ── -->
         <div class="auth-panel active" id="loginPanel">
             <div class="auth-logo">
-                <img src="assets/images/Paw-Adopt Logo.webp" alt="Paw-Adopt Logo">
+                <span class="pawadopt-logo" aria-label="Paw-Adopt"><span class="paw-word">Paw</span><span class="adopt-word">adopt</span><i class="fas fa-paw"></i></span>
             </div>
 
             <?php if ($urlError === 'unauthorized'): ?>

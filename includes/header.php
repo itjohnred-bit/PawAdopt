@@ -240,7 +240,7 @@ if ($role === 'ADOPTER') {
 <div class="admin-wrapper">
     <aside class="sidebar">
         <div class="sidebar-brand">
-            <span class="pa-brand-paw"><i class="fas fa-paw"></i></span> <span class="pa-brand-text"><span class="pa-paw-word">Paw</span><span class="pa-adopt-word">adopt</span><i class="fas fa-paw pa-paw-ico"></i></span>
+            <span class="pawadopt-logo" aria-label="Paw-Adopt"><span class="paw-word">Paw</span><span class="adopt-word">adopt</span><i class="fas fa-paw"></i></span>
         </div>
 
         <nav class="sidebar-nav">
