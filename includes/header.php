@@ -182,11 +182,55 @@ if ($role === 'ADOPTER') {
             min-width: 230px;
         }
 
-        .header-brand .pawadopt-logo {
+        .header-brand.logo {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 2px;
+            line-height: 1;
+            user-select: none;
+            text-decoration: none;
             font-size: 26px;
         }
 
+        .header-brand.logo .paw-word {
+            font-family: 'Pacifico', cursive;
+            color: #7c0f0f;
+            font-size: 1.55em;
+            transform: rotate(-4deg) translateY(2px);
+            display: inline-block;
+        }
+
+        .header-brand.logo .adopt-word {
+            font-family: 'Alfa Slab One', 'Cooper Black', serif;
+            color: #0d5423;
+            font-size: 1.15em;
+            letter-spacing: .5px;
+        }
+
+        .header-brand.logo i {
+            color: #0d5423;
+            font-size: .55em;
+            margin-left: 2px;
+            transform: translateY(-4px);
+        }
+
         .header-actions { display: flex; align-items: center; gap: 20px; }
+
+        .sidebar-brand {
+            justify-content: center;
+        }
+
+        .sidebar-paw-symbol {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #0d5423;
+            background: #edf7f3;
+            font-size: 20px;
+        }
 
         .icon-btn {
             position: relative;
@@ -251,7 +295,7 @@ if ($role === 'ADOPTER') {
 <div class="admin-wrapper">
     <aside class="sidebar">
         <div class="sidebar-brand">
-            <span class="pawadopt-logo" aria-label="Paw-Adopt"><span class="paw-word">Paw</span><span class="adopt-word">adopt</span><i class="fas fa-paw"></i></span>
+            <span class="sidebar-paw-symbol" aria-label="Paw-Adopt"><i class="fas fa-paw"></i></span>
         </div>
 
         <nav class="sidebar-nav">
@@ -311,8 +355,8 @@ if ($role === 'ADOPTER') {
 
     <div style="flex: 1; display: flex; flex-direction: column;">
         <header class="top-header">
-            <a href="<?= $basePath ?>/index.php" class="header-brand" aria-label="Paw-Adopt home">
-                <span class="pawadopt-logo" aria-label="Paw-Adopt"><span class="paw-word">Paw</span><span class="adopt-word">adopt</span><i class="fas fa-paw"></i></span>
+            <a href="<?= $basePath ?>/index.php" class="header-brand logo" aria-label="Paw-Adopt home">
+                <span class="paw-word">Paw</span><span class="adopt-word">adopt</span><i class="fa-solid fa-paw"></i>
             </a>
             <div class="header-actions">
                 <a href="<?= $msgUrl ?>" class="icon-btn">

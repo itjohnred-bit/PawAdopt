@@ -738,7 +738,7 @@ body.pa-restyle .icon-btn.pa-signout {
     body.pa-restyle .header-actions { gap: 8px; }
     body.pa-restyle .top-header { padding: 0 12px; }
     body.pa-restyle .header-brand { min-width: 0; }
-    body.pa-restyle .header-brand .pawadopt-logo { font-size: 20px; }
+    body.pa-restyle .header-brand.logo { font-size: 20px; }
 }
 
 /* Safe-area padding for notched phones */
