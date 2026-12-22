@@ -244,7 +244,7 @@ include __DIR__ . '/../../includes/header.php';
                     <div class="form-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
                         <div class="form-group">
                             <label>Date of Birth</label>
-                            <input type="date" name="dob" class="form-control" max="<?= date('Y-m-d') ?>" required>
+                            <input type="date" name="dob" class="form-control" max="<?= (new DateTimeImmutable('today'))->modify('-18 years')->format('Y-m-d') ?>" required>
                         </div>
                         <div class="form-group">
                             <label>Civil Status</label>
@@ -421,6 +421,8 @@ function validateWizardStep(step) {
             } else {
                 field.setCustomValidity("");
             }
+        } else if (field.name === "dob" && field.value && field.max && field.value > field.max) {
+            field.setCustomValidity("You must be at least 18 years old to apply.");
         } else if (field.required && typeof field.value === "string" && !field.value.trim()) {
             field.setCustomValidity("Please complete this field before continuing.");
         } else if (field.minLength > 0 && field.value.trim().length < field.minLength) {

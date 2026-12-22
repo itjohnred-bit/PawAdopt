@@ -115,6 +115,10 @@ switch ($action) {
                 jsonError('Enter a valid date of birth that is not in the future.', 422);
                 exit;
             }
+            if ($dob->diff(new DateTimeImmutable('today'))->y < 18) {
+                jsonError('You must be at least 18 years old to submit an adoption application.', 422);
+                exit;
+            }
         } else {
             $screening['institution_name'] = $clean('institution_name', 160);
             $screening['representative_name'] = $clean('representative_name', 120);
